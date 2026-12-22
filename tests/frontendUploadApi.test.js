@@ -2,6 +2,7 @@ const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
+const sharp = require("sharp");
 
 const app = require("../backend/app");
 const { UPLOAD_DIR, MAX_FILE_SIZE_BYTES } = require("../backend/config/env");
@@ -10,9 +11,10 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 const SAMPLE_BUFFERS = {
     pdf: Buffer.from("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n"),
-    png: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]),
-    jpeg: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]),
-    docx: Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00])
+    docx: Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00]),
+    corruptedPng: Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d
+    ])
 };
 
 function snapshotUploadDir() {
@@ -31,9 +33,35 @@ describe("Frontend uploadDocument() -> Express POST /api/v1/upload integration",
     let server;
     let baseUrl;
     let uploadApi;
+    let validPngBuffer;
+    let validJpegBuffer;
 
     before(async () => {
         uploadApi = await import("../frontend/src/services/uploadApi.js");
+
+        // Generate real decodable PNG and JPEG fixtures so Sharp preprocessing runs end-to-end
+        validPngBuffer = await sharp({
+            create: {
+                width: 160,
+                height: 120,
+                channels: 3,
+                background: { r: 245, g: 245, b: 245 }
+            }
+        })
+            .png()
+            .toBuffer();
+
+        validJpegBuffer = await sharp({
+            create: {
+                width: 160,
+                height: 120,
+                channels: 3,
+                background: { r: 245, g: 245, b: 245 }
+            }
+        })
+            .jpeg({ quality: 90 })
+            .toBuffer();
+
         server = http.createServer(app);
         await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
         const { port } = server.address();
@@ -80,7 +108,7 @@ describe("Frontend uploadDocument() -> Express POST /api/v1/upload integration",
         assert.equal(capturedOptions.body.get("document").name, "contract.pdf");
     });
 
-    it("uploads a valid PDF and leaves no newly created temp files", async () => {
+    it("uploads a valid PDF (passthrough without rasterization) and leaves no new temp files", async () => {
         const beforeFiles = snapshotUploadDir();
         const file = new File([SAMPLE_BUFFERS.pdf], "ajman-contract.pdf", {
             type: "application/pdf"
@@ -92,12 +120,14 @@ describe("Frontend uploadDocument() -> Express POST /api/v1/upload integration",
         assert.match(result.data.storedFilename, UUID_REGEX);
         assert.equal(result.data.mimeType, "application/pdf");
         assert.equal(result.data.tempFileCleanedUp, true);
+        assert.equal(result.data.preprocessing.skipped, true);
+        assert.equal(result.data.preprocessing.applied, false);
         assert.deepEqual(getNewUploadFiles(beforeFiles), []);
     });
 
-    it("uploads a valid JPG and leaves no newly created temp files", async () => {
+    it("uploads and preprocesses a valid JPG and leaves no new temp files", async () => {
         const beforeFiles = snapshotUploadDir();
-        const file = new File([SAMPLE_BUFFERS.jpeg], "lease-scan.jpg", {
+        const file = new File([validJpegBuffer], "lease-scan.jpg", {
             type: "image/jpeg"
         });
 
@@ -107,12 +137,14 @@ describe("Frontend uploadDocument() -> Express POST /api/v1/upload integration",
         assert.match(result.data.storedFilename, UUID_REGEX);
         assert.equal(result.data.mimeType, "image/jpeg");
         assert.equal(result.data.tempFileCleanedUp, true);
+        assert.equal(result.data.preprocessing.applied, true);
+        assert.equal(result.data.preprocessing.processedWidth, 160);
         assert.deepEqual(getNewUploadFiles(beforeFiles), []);
     });
 
-    it("uploads a valid PNG and leaves no newly created temp files", async () => {
+    it("uploads and preprocesses a valid PNG and leaves no new temp files", async () => {
         const beforeFiles = snapshotUploadDir();
-        const file = new File([SAMPLE_BUFFERS.png], "lease-page.png", {
+        const file = new File([validPngBuffer], "lease-page.png", {
             type: "image/png"
         });
 
@@ -122,6 +154,26 @@ describe("Frontend uploadDocument() -> Express POST /api/v1/upload integration",
         assert.match(result.data.storedFilename, UUID_REGEX);
         assert.equal(result.data.mimeType, "image/png");
         assert.equal(result.data.tempFileCleanedUp, true);
+        assert.equal(result.data.preprocessing.applied, true);
+        assert.equal(result.data.preprocessing.processedWidth, 160);
+        assert.deepEqual(getNewUploadFiles(beforeFiles), []);
+    });
+
+    it("rejects a corrupted PNG during Sharp preprocessing with 400 and cleans up temp file", async () => {
+        const beforeFiles = snapshotUploadDir();
+        const file = new File([SAMPLE_BUFFERS.corruptedPng], "corrupted.png", {
+            type: "image/png"
+        });
+
+        await assert.rejects(
+            () => uploadApi.uploadDocument(file, { baseUrl }),
+            (err) => {
+                assert.equal(err.status, 400);
+                assert.match(err.message, /corrupted or unreadable/i);
+                return true;
+            }
+        );
+
         assert.deepEqual(getNewUploadFiles(beforeFiles), []);
     });
 

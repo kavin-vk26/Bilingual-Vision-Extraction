@@ -15,6 +15,11 @@ function parsePositiveNumber(value, fallback) {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+function parsePositiveInt(value, fallback) {
+    const parsed = Number.parseInt(value, 10);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 function parseAllowedOrigins(value) {
     if (!value || !value.trim()) {
         return [
@@ -40,6 +45,8 @@ module.exports = {
     JSON_BODY_LIMIT: process.env.JSON_BODY_LIMIT || "100kb",
     UPLOAD_DIR: path.resolve(PROJECT_ROOT, process.env.UPLOAD_DIR || "uploads"),
     MAX_FILE_SIZE_MB,
-    MAX_FILE_SIZE_BYTES: Math.floor(MAX_FILE_SIZE_MB * 1024 * 1024)
+    MAX_FILE_SIZE_BYTES: Math.floor(MAX_FILE_SIZE_MB * 1024 * 1024),
+    IMAGE_MAX_DIMENSION: parsePositiveInt(process.env.IMAGE_MAX_DIMENSION, 2048),
+    IMAGE_MAX_PIXELS: parsePositiveInt(process.env.IMAGE_MAX_PIXELS, 25000000)
 };
 
