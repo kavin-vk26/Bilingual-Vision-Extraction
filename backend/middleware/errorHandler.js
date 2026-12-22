@@ -1,6 +1,43 @@
+const multer = require("multer");
+const { MAX_FILE_SIZE_MB } = require("../config/env");
+
+function mapMulterError(err) {
+    switch (err.code) {
+        case "LIMIT_FILE_SIZE":
+            return {
+                statusCode: 413,
+                message: `File exceeds the maximum allowed size of ${MAX_FILE_SIZE_MB} MB`
+            };
+        case "LIMIT_FILE_COUNT":
+            return {
+                statusCode: 400,
+                message: "Only one file can be uploaded per request"
+            };
+        case "LIMIT_UNEXPECTED_FILE":
+            return {
+                statusCode: 400,
+                message: "Unexpected upload field. Please upload a single file under the 'document' field."
+            };
+        default:
+            return {
+                statusCode: 400,
+                message: "File upload failed"
+            };
+    }
+}
+
 function errorHandler(err, req, res, next) {
     if (res.headersSent) {
         return next(err);
+    }
+
+    if (err instanceof multer.MulterError) {
+        const mapped = mapMulterError(err);
+        console.error(`[${mapped.statusCode}] MulterError: ${err.code}`);
+        return res.status(mapped.statusCode).json({
+            success: false,
+            message: mapped.message
+        });
     }
 
     const statusCode =
@@ -37,3 +74,4 @@ function errorHandler(err, req, res, next) {
 }
 
 module.exports = errorHandler;
+

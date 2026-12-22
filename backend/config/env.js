@@ -1,10 +1,18 @@
+const path = require("path");
 require("dotenv").config();
+
+const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
 
 function parsePort(value, fallback = 5000) {
     const parsed = Number.parseInt(value, 10);
     return Number.isInteger(parsed) && parsed > 0 && parsed <= 65535
         ? parsed
         : fallback;
+}
+
+function parsePositiveNumber(value, fallback) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function parseAllowedOrigins(value) {
@@ -18,9 +26,15 @@ function parseAllowedOrigins(value) {
         .filter(Boolean);
 }
 
+const MAX_FILE_SIZE_MB = parsePositiveNumber(process.env.MAX_FILE_SIZE_MB, 5);
+
 module.exports = {
     PORT: parsePort(process.env.PORT, 5000),
     NODE_ENV: process.env.NODE_ENV || "development",
     ALLOWED_ORIGINS: parseAllowedOrigins(process.env.ALLOWED_ORIGINS),
-    JSON_BODY_LIMIT: process.env.JSON_BODY_LIMIT || "100kb"
+    JSON_BODY_LIMIT: process.env.JSON_BODY_LIMIT || "100kb",
+    UPLOAD_DIR: path.resolve(PROJECT_ROOT, process.env.UPLOAD_DIR || "uploads"),
+    MAX_FILE_SIZE_MB,
+    MAX_FILE_SIZE_BYTES: Math.floor(MAX_FILE_SIZE_MB * 1024 * 1024)
 };
+
