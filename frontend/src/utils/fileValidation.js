@@ -45,6 +45,25 @@ export function getFileTypeInfo(file) {
     };
 }
 
+export function getPreviewKind(file) {
+    if (!file) {
+        return "none";
+    }
+
+    const mime = String(file.type || "").toLowerCase().trim();
+    const resolvedMime = mime || EXTENSION_TO_MIME[getFileExtension(file.name)] || "";
+
+    if (resolvedMime === "image/jpeg" || resolvedMime === "image/png") {
+        return "image";
+    }
+
+    if (resolvedMime === "application/pdf") {
+        return "pdf";
+    }
+
+    return "unsupported";
+}
+
 export function validateSelectedFile(file) {
     if (!file) {
         return {

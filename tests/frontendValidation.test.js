@@ -90,4 +90,28 @@ describe("Frontend file validation helpers", () => {
             "JPG"
         );
     });
+
+    it("classifies preview kinds for image, pdf, empty, and unsupported files", () => {
+        assert.equal(validation.getPreviewKind(null), "none");
+        assert.equal(
+            validation.getPreviewKind({ name: "lease.pdf", type: "application/pdf" }),
+            "pdf"
+        );
+        assert.equal(
+            validation.getPreviewKind({ name: "scan.jpg", type: "image/jpeg" }),
+            "image"
+        );
+        assert.equal(
+            validation.getPreviewKind({ name: "page.png", type: "image/png" }),
+            "image"
+        );
+        assert.equal(
+            validation.getPreviewKind({ name: "fallback.PDF", type: "" }),
+            "pdf"
+        );
+        assert.equal(
+            validation.getPreviewKind({ name: "notes.txt", type: "text/plain" }),
+            "unsupported"
+        );
+    });
 });

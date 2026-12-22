@@ -5,6 +5,7 @@ import Header from "./components/Header.jsx";
 import DropZone from "./components/DropZone.jsx";
 import AlertBanner from "./components/AlertBanner.jsx";
 import SelectedFileCard from "./components/SelectedFileCard.jsx";
+import DocumentPreview from "./components/DocumentPreview.jsx";
 
 function App() {
     const [selectedFile, setSelectedFile] = useState(null);
@@ -109,6 +110,8 @@ function App() {
 
                     <AlertBanner message={errorMessage} onDismiss={handleDismissError} />
                 </section>
+
+                <DocumentPreview file={selectedFile} />
             </main>
 
             <footer className="app-footer">
