@@ -2,9 +2,10 @@ import { formatFileSize, getFileTypeInfo } from "../utils/fileValidation.js";
 
 function SelectedFileCard({
     file,
-    isUploading = false,
-    uploadResult = null,
-    onUpload,
+    isProcessing = false,
+    hasResult = false,
+    hasRetryableError = false,
+    onExtract,
     onReplace,
     onRemove
 }) {
@@ -14,19 +15,22 @@ function SelectedFileCard({
 
     const { badge, label } = getFileTypeInfo(file);
     const formattedSize = formatFileSize(file.size);
-    const isUploaded = Boolean(uploadResult?.success);
 
-    const statusLabel = isUploading
-        ? "Uploading..."
-        : isUploaded
-            ? "Uploaded"
-            : "Ready";
+    const statusLabel = isProcessing
+        ? "Extracting..."
+        : hasResult
+            ? "Extracted"
+            : hasRetryableError
+                ? "Retry Needed"
+                : "Ready";
 
-    const statusClass = isUploading
+    const statusClass = isProcessing
         ? "status-pill status-pill--loading"
-        : isUploaded
+        : hasResult
             ? "status-pill status-pill--uploaded"
-            : "status-pill status-pill--ready";
+            : hasRetryableError
+                ? "status-pill status-pill--error"
+                : "status-pill status-pill--ready";
 
     return (
         <div className="file-card" aria-live="polite">
@@ -64,19 +68,21 @@ function SelectedFileCard({
                     <button
                         type="button"
                         className="btn btn-primary"
-                        onClick={onUpload}
-                        disabled={isUploading || isUploaded}
-                        aria-busy={isUploading}
+                        onClick={onExtract}
+                        disabled={isProcessing || hasResult}
+                        aria-busy={isProcessing}
                     >
-                        {isUploading ? (
+                        {isProcessing ? (
                             <>
                                 <span className="spinner" aria-hidden="true" />
-                                Uploading...
+                                Extracting...
                             </>
-                        ) : isUploaded ? (
-                            "Uploaded"
+                        ) : hasResult ? (
+                            "Extracted"
+                        ) : hasRetryableError ? (
+                            "Retry Extraction"
                         ) : (
-                            "Upload Document"
+                            "Extract Contract Data"
                         )}
                     </button>
 
@@ -84,7 +90,7 @@ function SelectedFileCard({
                         type="button"
                         className="btn btn-secondary"
                         onClick={onReplace}
-                        disabled={isUploading}
+                        disabled={isProcessing}
                     >
                         Replace File
                     </button>
@@ -93,33 +99,12 @@ function SelectedFileCard({
                         type="button"
                         className="btn btn-danger-ghost"
                         onClick={onRemove}
-                        disabled={isUploading}
+                        disabled={isProcessing}
                     >
                         Remove
                     </button>
                 </div>
             </div>
-
-            {isUploaded && uploadResult.data ? (
-                <dl className="upload-summary" aria-label="Server verification details">
-                    <div className="upload-summary__item">
-                        <dt>Server Reference</dt>
-                        <dd className="upload-summary__mono">
-                            {uploadResult.data.storedFilename}
-                        </dd>
-                    </div>
-                    <div className="upload-summary__item">
-                        <dt>Verified MIME</dt>
-                        <dd>{uploadResult.data.mimeType}</dd>
-                    </div>
-                    <div className="upload-summary__item">
-                        <dt>Temp Cleanup</dt>
-                        <dd>
-                            {uploadResult.data.tempFileCleanedUp ? "Cleaned up" : "Pending"}
-                        </dd>
-                    </div>
-                </dl>
-            ) : null}
         </div>
     );
 }

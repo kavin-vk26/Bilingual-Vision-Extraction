@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { ACCEPTED_FILE_TYPES_ATTR } from "./constants/uploadConfig.js";
 import { validateFileList } from "./utils/fileValidation.js";
-import { uploadDocument } from "./services/uploadApi.js";
+import { extractContractDocument } from "./services/extractionApi.js";
 import Header from "./components/Header.jsx";
 import DropZone from "./components/DropZone.jsx";
 import AlertBanner from "./components/AlertBanner.jsx";
 import SelectedFileCard from "./components/SelectedFileCard.jsx";
 import DocumentPreview from "./components/DocumentPreview.jsx";
+import ExtractionResults from "./components/ExtractionResults.jsx";
 
 function App() {
     const [selectedFile, setSelectedFile] = useState(null);
     const [errorMessage, setErrorMessage] = useState("");
-    const [isUploading, setIsUploading] = useState(false);
-    const [uploadResult, setUploadResult] = useState(null);
+    const [canRetry, setCanRetry] = useState(false);
+    const [isExtracting, setIsExtracting] = useState(false);
+    const [extractionResult, setExtractionResult] = useState(null);
     const [showSuccessBanner, setShowSuccessBanner] = useState(false);
 
     const fileInputRef = useRef(null);
-    const isUploadingRef = useRef(false);
+    const isExtractingRef = useRef(false);
 
     // Prevent the browser from opening a dropped file in the tab if the user misses the drop zone
     useEffect(() => {
@@ -40,7 +42,7 @@ function App() {
     }
 
     function handleFilesSelected(fileList) {
-        if (isUploadingRef.current) {
+        if (isExtractingRef.current) {
             return;
         }
 
@@ -48,6 +50,7 @@ function App() {
 
         if (!result.valid) {
             setErrorMessage(result.error);
+            setCanRetry(false);
             setShowSuccessBanner(false);
             resetNativeInput();
             return;
@@ -55,7 +58,8 @@ function App() {
 
         setSelectedFile(result.file);
         setErrorMessage("");
-        setUploadResult(null);
+        setCanRetry(false);
+        setExtractionResult(null);
         setShowSuccessBanner(false);
         resetNativeInput();
     }
@@ -69,56 +73,65 @@ function App() {
     }
 
     function handleBrowseClick() {
-        if (isUploadingRef.current) {
+        if (isExtractingRef.current) {
             return;
         }
         fileInputRef.current?.click();
     }
 
     function handleRemoveFile() {
-        if (isUploadingRef.current) {
+        if (isExtractingRef.current) {
             return;
         }
         setSelectedFile(null);
         setErrorMessage("");
-        setUploadResult(null);
+        setCanRetry(false);
+        setExtractionResult(null);
         setShowSuccessBanner(false);
         resetNativeInput();
     }
 
-    async function handleUploadDocument() {
-        if (!selectedFile || isUploadingRef.current) {
+    async function handleExtractDocument() {
+        if (!selectedFile || isExtractingRef.current) {
             return;
         }
 
-        isUploadingRef.current = true;
-        setIsUploading(true);
+        isExtractingRef.current = true;
+        setIsExtracting(true);
         setErrorMessage("");
-        setUploadResult(null);
+        setCanRetry(false);
+        setExtractionResult(null);
         setShowSuccessBanner(false);
 
         try {
-            const response = await uploadDocument(selectedFile);
-            setUploadResult(response);
+            const response = await extractContractDocument(selectedFile);
+            setExtractionResult(response);
             setShowSuccessBanner(true);
         } catch (err) {
-            setErrorMessage(err.message || "Document upload failed. Please try again.");
+            // Selected document stays preserved so the user can inspect or retry manually
+            setErrorMessage(
+                err.message || "Document extraction failed. Please try again."
+            );
+            setCanRetry(Boolean(err.retryable));
         } finally {
-            isUploadingRef.current = false;
-            setIsUploading(false);
+            isExtractingRef.current = false;
+            setIsExtracting(false);
         }
     }
 
     function handleDismissError() {
         setErrorMessage("");
+        setCanRetry(false);
     }
 
     function handleDismissSuccess() {
         setShowSuccessBanner(false);
     }
 
+    const hasResult = Boolean(extractionResult);
+
     return (
-        <div className="page-shell">
+        <div className={`page-shell ${hasResult ? "page-shell--wide" : ""}`}>
             <Header />
 
             <main className="workspace">
@@ -128,8 +141,8 @@ function App() {
                             Upload Tenancy Contract
                         </h2>
                         <p className="upload-card__description">
-                            Drag and drop or select a bilingual tenancy contract, preview it, and
-                            upload it for server-side validation.
+                            Drag and drop or select a bilingual Arabic–English tenancy contract,
+                            preview it, and run AI vision extraction.
                         </p>
                     </div>
 
@@ -151,9 +164,10 @@ function App() {
                     ) : (
                         <SelectedFileCard
                             file={selectedFile}
-                            isUploading={isUploading}
-                            uploadResult={uploadResult}
-                            onUpload={handleUploadDocument}
+                            isProcessing={isExtracting}
+                            hasResult={hasResult}
+                            hasRetryableError={canRetry}
+                            onExtract={handleExtractDocument}
                             onReplace={handleBrowseClick}
                             onRemove={handleRemoveFile}
                         />
@@ -162,25 +176,35 @@ function App() {
                     <AlertBanner
                         message={errorMessage}
                         variant="error"
+                        actionLabel={canRetry && selectedFile ? "Retry Extraction" : ""}
+                        onAction={handleExtractDocument}
+                        actionDisabled={isExtracting}
                         onDismiss={handleDismissError}
                     />
 
-                    {!errorMessage && showSuccessBanner && uploadResult?.message ? (
+                    {!errorMessage && showSuccessBanner && extractionResult ? (
                         <AlertBanner
-                            message={uploadResult.message}
+                            message={
+                                extractionResult.document_type === "unknown"
+                                    ? "Document processed: classified as an unrelated document (no tenancy fields fabricated)."
+                                    : "Tenancy contract extracted successfully. Please review all AI-estimated fields below."
+                            }
                             variant="success"
                             onDismiss={handleDismissSuccess}
                         />
                     ) : null}
                 </section>
 
-                <DocumentPreview file={selectedFile} />
+                <div className={hasResult ? "results-grid" : ""}>
+                    <DocumentPreview file={selectedFile} />
+                    {hasResult ? <ExtractionResults result={extractionResult} /> : null}
+                </div>
             </main>
 
             <footer className="app-footer">
                 <p>
-                    Client-side checks provide instant feedback; final file verification occurs on
-                    the server. Use synthetic or redacted sample documents for testing.
+                    Client-side checks provide instant feedback; final verification and extraction
+                    occur on the server. Use synthetic or redacted sample documents for testing.
                 </p>
             </footer>
         </div>

@@ -1,4 +1,11 @@
-function AlertBanner({ message, variant = "error", onDismiss }) {
+function AlertBanner({
+    message,
+    variant = "error",
+    actionLabel = "",
+    onAction,
+    actionDisabled = false,
+    onDismiss
+}) {
     if (!message) {
         return null;
     }
@@ -49,14 +56,27 @@ function AlertBanner({ message, variant = "error", onDismiss }) {
                 <span className="alert__message">{message}</span>
             </div>
 
-            <button
-                type="button"
-                className="alert__close"
-                aria-label={isSuccess ? "Dismiss success message" : "Dismiss error message"}
-                onClick={onDismiss}
-            >
-                &times;
-            </button>
+            <div className="alert__actions">
+                {actionLabel && onAction ? (
+                    <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={onAction}
+                        disabled={actionDisabled}
+                    >
+                        {actionLabel}
+                    </button>
+                ) : null}
+
+                <button
+                    type="button"
+                    className="alert__close"
+                    aria-label={isSuccess ? "Dismiss success message" : "Dismiss error message"}
+                    onClick={onDismiss}
+                >
+                    &times;
+                </button>
+            </div>
         </div>
     );
 }

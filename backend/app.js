@@ -6,6 +6,7 @@ const { ALLOWED_ORIGINS, JSON_BODY_LIMIT } = require("./config/env");
 const healthRoutes = require("./routes/health.routes");
 const uploadRoutes = require("./routes/upload.routes");
 const visionRoutes = require("./routes/vision.routes");
+const extractionRoutes = require("./routes/extraction.routes");
 const notFound = require("./middleware/notFound");
 const errorHandler = require("./middleware/errorHandler");
 
@@ -43,6 +44,7 @@ app.use(express.json({ limit: JSON_BODY_LIMIT }));
 app.use("/api/v1", healthRoutes);
 app.use("/api/v1", uploadRoutes);
 app.use("/api/v1", visionRoutes);
+app.use("/api/v1", extractionRoutes);
 
 // JSON 404 handler for unmatched routes
 app.use(notFound);
