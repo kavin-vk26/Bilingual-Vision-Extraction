@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ACCEPTED_FILE_TYPES_ATTR } from "./constants/uploadConfig.js";
 import { validateFileList } from "./utils/fileValidation.js";
+import { uploadDocument } from "./services/uploadApi.js";
 import Header from "./components/Header.jsx";
 import DropZone from "./components/DropZone.jsx";
 import AlertBanner from "./components/AlertBanner.jsx";
@@ -10,7 +11,12 @@ import DocumentPreview from "./components/DocumentPreview.jsx";
 function App() {
     const [selectedFile, setSelectedFile] = useState(null);
     const [errorMessage, setErrorMessage] = useState("");
+    const [isUploading, setIsUploading] = useState(false);
+    const [uploadResult, setUploadResult] = useState(null);
+    const [showSuccessBanner, setShowSuccessBanner] = useState(false);
+
     const fileInputRef = useRef(null);
+    const isUploadingRef = useRef(false);
 
     // Prevent the browser from opening a dropped file in the tab if the user misses the drop zone
     useEffect(() => {
@@ -34,16 +40,23 @@ function App() {
     }
 
     function handleFilesSelected(fileList) {
+        if (isUploadingRef.current) {
+            return;
+        }
+
         const result = validateFileList(fileList);
 
         if (!result.valid) {
             setErrorMessage(result.error);
+            setShowSuccessBanner(false);
             resetNativeInput();
             return;
         }
 
         setSelectedFile(result.file);
         setErrorMessage("");
+        setUploadResult(null);
+        setShowSuccessBanner(false);
         resetNativeInput();
     }
 
@@ -56,17 +69,52 @@ function App() {
     }
 
     function handleBrowseClick() {
+        if (isUploadingRef.current) {
+            return;
+        }
         fileInputRef.current?.click();
     }
 
     function handleRemoveFile() {
+        if (isUploadingRef.current) {
+            return;
+        }
         setSelectedFile(null);
         setErrorMessage("");
+        setUploadResult(null);
+        setShowSuccessBanner(false);
         resetNativeInput();
+    }
+
+    async function handleUploadDocument() {
+        if (!selectedFile || isUploadingRef.current) {
+            return;
+        }
+
+        isUploadingRef.current = true;
+        setIsUploading(true);
+        setErrorMessage("");
+        setUploadResult(null);
+        setShowSuccessBanner(false);
+
+        try {
+            const response = await uploadDocument(selectedFile);
+            setUploadResult(response);
+            setShowSuccessBanner(true);
+        } catch (err) {
+            setErrorMessage(err.message || "Document upload failed. Please try again.");
+        } finally {
+            isUploadingRef.current = false;
+            setIsUploading(false);
+        }
     }
 
     function handleDismissError() {
         setErrorMessage("");
+    }
+
+    function handleDismissSuccess() {
+        setShowSuccessBanner(false);
     }
 
     return (
@@ -80,8 +128,8 @@ function App() {
                             Upload Tenancy Contract
                         </h2>
                         <p className="upload-card__description">
-                            Drag and drop or select a bilingual tenancy contract to validate its
-                            format and file size before extraction.
+                            Drag and drop or select a bilingual tenancy contract, preview it, and
+                            upload it for server-side validation.
                         </p>
                     </div>
 
@@ -103,12 +151,27 @@ function App() {
                     ) : (
                         <SelectedFileCard
                             file={selectedFile}
+                            isUploading={isUploading}
+                            uploadResult={uploadResult}
+                            onUpload={handleUploadDocument}
                             onReplace={handleBrowseClick}
                             onRemove={handleRemoveFile}
                         />
                     )}
 
-                    <AlertBanner message={errorMessage} onDismiss={handleDismissError} />
+                    <AlertBanner
+                        message={errorMessage}
+                        variant="error"
+                        onDismiss={handleDismissError}
+                    />
+
+                    {!errorMessage && showSuccessBanner && uploadResult?.message ? (
+                        <AlertBanner
+                            message={uploadResult.message}
+                            variant="success"
+                            onDismiss={handleDismissSuccess}
+                        />
+                    ) : null}
                 </section>
 
                 <DocumentPreview file={selectedFile} />

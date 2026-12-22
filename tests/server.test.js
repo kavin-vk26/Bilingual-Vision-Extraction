@@ -41,6 +41,15 @@ describe("Backend core server behavior", () => {
         assert.equal(res.headers.get("access-control-allow-origin"), "http://localhost:5000");
     });
 
+    it("allows requests from the Vite dev server origin (http://localhost:5173)", async () => {
+        const res = await fetch(`${baseUrl}/api/v1/health`, {
+            headers: { Origin: "http://localhost:5173" }
+        });
+
+        assert.equal(res.status, 200);
+        assert.equal(res.headers.get("access-control-allow-origin"), "http://localhost:5173");
+    });
+
     it("rejects requests from an origin not in ALLOWED_ORIGINS with 403 JSON", async () => {
         const res = await fetch(`${baseUrl}/api/v1/health`, {
             headers: { Origin: "https://untrusted.example.com" }
