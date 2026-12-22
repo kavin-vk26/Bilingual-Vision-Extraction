@@ -52,11 +52,15 @@ function errorHandler(err, req, res, next) {
     console.error(`[${statusCode}] ${err.message || "Unhandled error"}`);
 
     if (statusCode >= 500) {
+        const safeClientMessage = err.isGeminiError
+            ? err.message
+            : isProduction
+                ? "Internal server error"
+                : err.message || "Internal server error";
+
         return res.status(statusCode).json({
             success: false,
-            message: isProduction
-                ? "Internal server error"
-                : err.message || "Internal server error"
+            message: safeClientMessage
         });
     }
 

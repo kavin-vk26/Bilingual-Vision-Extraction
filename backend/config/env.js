@@ -47,6 +47,9 @@ module.exports = {
     MAX_FILE_SIZE_MB,
     MAX_FILE_SIZE_BYTES: Math.floor(MAX_FILE_SIZE_MB * 1024 * 1024),
     IMAGE_MAX_DIMENSION: parsePositiveInt(process.env.IMAGE_MAX_DIMENSION, 2048),
-    IMAGE_MAX_PIXELS: parsePositiveInt(process.env.IMAGE_MAX_PIXELS, 25000000)
+    IMAGE_MAX_PIXELS: parsePositiveInt(process.env.IMAGE_MAX_PIXELS, 25000000),
+    GEMINI_API_KEY: (process.env.GEMINI_API_KEY || "").trim(),
+    GEMINI_MODEL: (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim(),
+    GEMINI_TIMEOUT_MS: parsePositiveInt(process.env.GEMINI_TIMEOUT_MS, 30000)
 };
 
