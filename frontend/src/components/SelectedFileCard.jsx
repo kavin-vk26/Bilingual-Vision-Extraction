@@ -69,7 +69,7 @@ function SelectedFileCard({
                         type="button"
                         className="btn btn-primary"
                         onClick={onExtract}
-                        disabled={isProcessing || hasResult}
+                        disabled={isProcessing}
                         aria-busy={isProcessing}
                     >
                         {isProcessing ? (
@@ -78,7 +78,7 @@ function SelectedFileCard({
                                 Extracting...
                             </>
                         ) : hasResult ? (
-                            "Extracted"
+                            "Re-extract"
                         ) : hasRetryableError ? (
                             "Retry Extraction"
                         ) : (

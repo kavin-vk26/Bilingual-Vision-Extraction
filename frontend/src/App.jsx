@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ACCEPTED_FILE_TYPES_ATTR } from "./constants/uploadConfig.js";
 import { validateFileList } from "./utils/fileValidation.js";
+import {
+    createEditableFieldsFromResult,
+    resetAllFields,
+    resetSingleField,
+    updateSingleField
+} from "./utils/reviewFields.js";
 import { extractContractDocument } from "./services/extractionApi.js";
 import Header from "./components/Header.jsx";
 import DropZone from "./components/DropZone.jsx";
@@ -15,6 +21,7 @@ function App() {
     const [canRetry, setCanRetry] = useState(false);
     const [isExtracting, setIsExtracting] = useState(false);
     const [extractionResult, setExtractionResult] = useState(null);
+    const [editedFields, setEditedFields] = useState(null);
     const [showSuccessBanner, setShowSuccessBanner] = useState(false);
 
     const fileInputRef = useRef(null);
@@ -60,6 +67,7 @@ function App() {
         setErrorMessage("");
         setCanRetry(false);
         setExtractionResult(null);
+        setEditedFields(null);
         setShowSuccessBanner(false);
         resetNativeInput();
     }
@@ -87,6 +95,7 @@ function App() {
         setErrorMessage("");
         setCanRetry(false);
         setExtractionResult(null);
+        setEditedFields(null);
         setShowSuccessBanner(false);
         resetNativeInput();
     }
@@ -101,11 +110,13 @@ function App() {
         setErrorMessage("");
         setCanRetry(false);
         setExtractionResult(null);
+        setEditedFields(null);
         setShowSuccessBanner(false);
 
         try {
             const response = await extractContractDocument(selectedFile);
             setExtractionResult(response);
+            setEditedFields(createEditableFieldsFromResult(response));
             setShowSuccessBanner(true);
         } catch (err) {
             // Selected document stays preserved so the user can inspect or retry manually
@@ -119,6 +130,28 @@ function App() {
         }
     }
 
+    function handleFieldChange(key, nextRawValue) {
+        setEditedFields((prev) =>
+            prev ? updateSingleField(prev, key, nextRawValue) : prev
+        );
+    }
+
+    function handleResetField(key) {
+        if (!extractionResult) {
+            return;
+        }
+        setEditedFields((prev) =>
+            prev ? resetSingleField(prev, key, extractionResult) : prev
+        );
+    }
+
+    function handleResetAllFields() {
+        if (!extractionResult) {
+            return;
+        }
+        setEditedFields(resetAllFields(extractionResult));
+    }
+
     function handleDismissError() {
         setErrorMessage("");
         setCanRetry(false);
@@ -128,7 +161,7 @@ function App() {
         setShowSuccessBanner(false);
     }
 
-    const hasResult = Boolean(extractionResult);
+    const hasResult = Boolean(extractionResult && editedFields);
 
     return (
         <div className={`page-shell ${hasResult ? "page-shell--wide" : ""}`}>
@@ -142,7 +175,7 @@ function App() {
                         </h2>
                         <p className="upload-card__description">
                             Drag and drop or select a bilingual Arabic–English tenancy contract,
-                            preview it, and run AI vision extraction.
+                            preview it, and review or edit the extracted fields.
                         </p>
                     </div>
 
@@ -187,7 +220,7 @@ function App() {
                             message={
                                 extractionResult.document_type === "unknown"
                                     ? "Document processed: classified as an unrelated document (no tenancy fields fabricated)."
-                                    : "Tenancy contract extracted successfully. Please review all AI-estimated fields below."
+                                    : "Tenancy contract extracted successfully. Review and edit any field below."
                             }
                             variant="success"
                             onDismiss={handleDismissSuccess}
@@ -197,7 +230,15 @@ function App() {
 
                 <div className={hasResult ? "results-grid" : ""}>
                     <DocumentPreview file={selectedFile} />
-                    {hasResult ? <ExtractionResults result={extractionResult} /> : null}
+                    {hasResult ? (
+                        <ExtractionResults
+                            result={extractionResult}
+                            editedFields={editedFields}
+                            onFieldChange={handleFieldChange}
+                            onResetField={handleResetField}
+                            onResetAll={handleResetAllFields}
+                        />
+                    ) : null}
                 </div>
             </main>
 

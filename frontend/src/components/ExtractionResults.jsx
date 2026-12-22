@@ -1,28 +1,13 @@
-const STRUCTURED_FIELDS_CONFIG = [
-    { key: "contract_number", label: "Contract Number", dir: "ltr", lang: "en", format: "text" },
-    { key: "landlord_name_en", label: "Landlord Name (English)", dir: "ltr", lang: "en", format: "text" },
-    { key: "landlord_name_ar", label: "Landlord Name (Arabic)", dir: "rtl", lang: "ar", format: "text" },
-    { key: "tenant_name_en", label: "Tenant Name (English)", dir: "ltr", lang: "en", format: "text" },
-    { key: "tenant_name_ar", label: "Tenant Name (Arabic)", dir: "rtl", lang: "ar", format: "text" },
-    { key: "property_address_en", label: "Property Address (English)", dir: "ltr", lang: "en", format: "text" },
-    { key: "property_address_ar", label: "Property Address (Arabic)", dir: "rtl", lang: "ar", format: "text" },
-    { key: "annual_rent_aed", label: "Annual Rent (AED)", dir: "ltr", lang: "en", format: "currency" },
-    { key: "start_date", label: "Lease Start Date", dir: "ltr", lang: "en", format: "text" },
-    { key: "end_date", label: "Lease End Date", dir: "ltr", lang: "en", format: "text" }
-];
+import {
+    STRUCTURED_FIELDS_CONFIG,
+    formatOriginalReferenceValue,
+    getModifiedFieldKeys,
+    isFieldModified,
+    validateEditedField
+} from "../utils/reviewFields.js";
 
-function formatFieldValue(value, format) {
-    if (value === null || value === undefined) {
-        return null;
-    }
-    if (format === "currency" && typeof value === "number") {
-        return `AED ${value.toLocaleString("en-US")}`;
-    }
-    return String(value);
-}
-
-function getConfidenceTier(value, confidence) {
-    if (value === null || value === undefined) {
+function getConfidenceTier(originalValue, confidence) {
+    if (originalValue === null || originalValue === undefined) {
         return "missing";
     }
     if (confidence >= 0.85) {
@@ -34,34 +19,61 @@ function getConfidenceTier(value, confidence) {
     return "low";
 }
 
-function ExtractionResults({ result }) {
-    if (!result || !result.extracted_fields) {
+function ExtractionResults({
+    result,
+    editedFields,
+    onFieldChange,
+    onResetField,
+    onResetAll
+}) {
+    if (!result || !result.extracted_fields || !editedFields) {
         return null;
     }
 
     const { document_type, processing_time_ms, extracted_fields, warnings = [] } = result;
     const latencySeconds = (Number(processing_time_ms || 0) / 1000).toFixed(2);
     const isUnknown = document_type === "unknown";
+    const modifiedKeys = getModifiedFieldKeys(editedFields, result);
+    const modifiedCount = modifiedKeys.length;
 
     return (
         <section className="results-card" aria-labelledby="results-heading">
             <div className="results-card__header">
-                <div>
-                    <div className="results-card__title-row">
+                <div className="results-card__title-row">
+                    <div>
                         <h2 id="results-heading" className="results-card__title">
                             Extracted Contract Data
                         </h2>
-                        <span
-                            className={`status-pill ${
-                                isUnknown ? "status-pill--loading" : "status-pill--uploaded"
-                            }`}
-                        >
-                            {isUnknown ? "Unrelated Document (unknown)" : "Tenancy Contract"}
-                        </span>
+                        <p className="results-card__subtitle">
+                            Extraction time: <strong>{latencySeconds}s</strong> ({processing_time_ms}{" "}
+                            ms)
+                        </p>
                     </div>
-                    <p className="results-card__subtitle">
-                        Extraction time: <strong>{latencySeconds}s</strong> ({processing_time_ms} ms)
-                    </p>
+                    <span
+                        className={`status-pill ${
+                            isUnknown ? "status-pill--loading" : "status-pill--uploaded"
+                        }`}
+                    >
+                        {isUnknown ? "Unrelated Document (unknown)" : "Tenancy Contract"}
+                    </span>
+                </div>
+
+                <div className="review-toolbar" role="status" aria-live="polite">
+                    <span className="review-toolbar__status">
+                        {modifiedCount === 0
+                            ? "All fields match original AI extraction (0 manual edits)"
+                            : `${modifiedCount} ${
+                                  modifiedCount === 1 ? "field" : "fields"
+                              } manually edited`}
+                    </span>
+                    <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={onResetAll}
+                        disabled={modifiedCount === 0}
+                    >
+                        Reset All
+                    </button>
                 </div>
             </div>
 
@@ -69,8 +81,8 @@ function ExtractionResults({ result }) {
                 <strong>AI-Estimated Review Indicators:</strong> Confidence scores are displayed
                 directly from the AI model without modification and are{" "}
                 <strong>not</strong> statistically calibrated probabilities. A score of{" "}
-                <code>1.00</code> is not independently verified and does not guarantee
-                correctness—please review all fields against the document.
+                <code>1.00</code> is not independently verified. Manually editing a field does not
+                change its original AI confidence score and does not mark it as AI-verified.
             </div>
 
             {warnings.length > 0 ? (
@@ -84,44 +96,117 @@ function ExtractionResults({ result }) {
                 </div>
             ) : null}
 
-            <div className="fields-list" aria-label="Structured tenancy contract fields">
-                {STRUCTURED_FIELDS_CONFIG.map(({ key, label, dir, lang, format }) => {
-                    const field = extracted_fields[key] || { value: null, confidence: 0 };
-                    const displayValue = formatFieldValue(field.value, format);
-                    const rawConfidence = Number(field.confidence);
-                    const confidenceText = Number.isFinite(rawConfidence)
-                        ? rawConfidence.toFixed(2)
-                        : "0.00";
-                    const tier = getConfidenceTier(field.value, rawConfidence);
+            <div className="fields-list" aria-label="Editable tenancy contract fields">
+                {STRUCTURED_FIELDS_CONFIG.map(
+                    ({ key, label, dir, lang, inputType, maxLength, placeholder }) => {
+                        const originalField = extracted_fields[key] || {
+                            value: null,
+                            confidence: 0
+                        };
+                        const originalValue = originalField.value ?? null;
+                        const rawConfidence = Number(originalField.confidence);
+                        const confidenceText = Number.isFinite(rawConfidence)
+                            ? rawConfidence.toFixed(2)
+                            : "0.00";
+                        const tier = getConfidenceTier(originalValue, rawConfidence);
 
-                    return (
-                        <div key={key} className="field-row">
-                            <div className="field-row__header">
-                                <span className="field-row__label">{label}</span>
-                                <span
-                                    className={`confidence-badge confidence-badge--${tier}`}
-                                    title="AI-estimated review indicator (uncalibrated, unverified)"
-                                >
-                                    AI Est. {confidenceText}
-                                </span>
+                        const currentInputValue = editedFields[key] ?? "";
+                        const validation = validateEditedField(key, currentInputValue);
+                        const modified = isFieldModified(key, currentInputValue, originalValue);
+                        const inputId = `extract-field-${key}`;
+                        const errorId = `extract-error-${key}`;
+
+                        return (
+                            <div
+                                key={key}
+                                className={`field-row ${
+                                    modified ? "field-row--modified" : ""
+                                } ${!validation.valid ? "field-row--invalid" : ""}`}
+                            >
+                                <div className="field-row__header">
+                                    <label htmlFor={inputId} className="field-row__label">
+                                        {label}
+                                    </label>
+
+                                    <div className="field-row__badges">
+                                        {modified ? (
+                                            <span className="edit-pill edit-pill--modified">
+                                                Manually Edited
+                                            </span>
+                                        ) : originalValue === null ? (
+                                            <span className="edit-pill edit-pill--empty">
+                                                Missing (null)
+                                            </span>
+                                        ) : (
+                                            <span className="edit-pill edit-pill--ai">
+                                                AI Extracted
+                                            </span>
+                                        )}
+
+                                        <span
+                                            className={`confidence-badge confidence-badge--${tier}`}
+                                            title="Original AI-estimated review indicator (uncalibrated, unchanged by manual edits)"
+                                        >
+                                            AI Est. {confidenceText}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="field-row__control">
+                                    <input
+                                        id={inputId}
+                                        type={inputType}
+                                        value={currentInputValue}
+                                        dir={dir}
+                                        lang={lang}
+                                        placeholder={placeholder}
+                                        maxLength={maxLength}
+                                        min={inputType === "number" ? "0" : undefined}
+                                        step={inputType === "number" ? "any" : undefined}
+                                        aria-invalid={!validation.valid}
+                                        aria-describedby={!validation.valid ? errorId : undefined}
+                                        className={`field-input ${
+                                            dir === "rtl" ? "field-input--rtl" : ""
+                                        } ${!validation.valid ? "field-input--invalid" : ""}`}
+                                        onChange={(event) =>
+                                            onFieldChange(key, event.target.value)
+                                        }
+                                    />
+
+                                    {modified ? (
+                                        <button
+                                            type="button"
+                                            className="btn btn-secondary btn-xs"
+                                            onClick={() => onResetField(key)}
+                                            aria-label={`Reset ${label} to original AI value`}
+                                        >
+                                            Reset
+                                        </button>
+                                    ) : null}
+                                </div>
+
+                                {!validation.valid ? (
+                                    <p id={errorId} className="field-row__error" role="alert">
+                                        {validation.error}
+                                    </p>
+                                ) : null}
+
+                                {modified ? (
+                                    <p className="field-row__original">
+                                        <span>Original AI value: </span>
+                                        <span
+                                            dir={dir}
+                                            lang={lang}
+                                            className="field-row__original-val"
+                                        >
+                                            {formatOriginalReferenceValue(key, originalValue)}
+                                        </span>
+                                    </p>
+                                ) : null}
                             </div>
-
-                            {displayValue !== null ? (
-                                <p
-                                    className={`field-row__value ${
-                                        dir === "rtl" ? "field-row__value--rtl" : ""
-                                    }`}
-                                    dir={dir}
-                                    lang={lang}
-                                >
-                                    {displayValue}
-                                </p>
-                            ) : (
-                                <p className="field-row__empty">Not present (null)</p>
-                            )}
-                        </div>
-                    );
-                })}
+                        );
+                    }
+                )}
             </div>
 
             <div className="raw-text-sections" aria-label="Raw extracted document text">
