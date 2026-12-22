@@ -8,4 +8,6 @@ temp/
 .DS_Store
 DEVELOPMENT_LOG.md
 logs/
+frontend/dist/
+
 
