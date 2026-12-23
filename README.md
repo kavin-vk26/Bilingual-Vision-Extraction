@@ -2,7 +2,6 @@
 
 End-to-end AI document intelligence pipeline for extracting, reviewing, editing, and exporting structured data from bilingual **Arabic (RTL) and English (LTR)** UAE tenancy contracts—built with scoped JWT authentication, AES-256-GCM payload encryption, and strict schema validation.
 
-> **Privacy Notice:** Use only synthetic, publicly available, or redacted sample documents for testing and demos. Never upload real government IDs or personal tenancy contracts to third-party APIs or commit them to Git.
 
 ---
 
