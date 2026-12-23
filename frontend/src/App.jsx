@@ -7,11 +7,17 @@ import {
     resetSingleField,
     updateSingleField
 } from "./utils/reviewFields.js";
+import {
+    exportExtractionAsCsv,
+    exportExtractionAsJson,
+    validateEditedFieldsForExport
+} from "./utils/exportUtils.js";
 import { extractContractDocument } from "./services/extractionApi.js";
 import Header from "./components/Header.jsx";
 import DropZone from "./components/DropZone.jsx";
 import AlertBanner from "./components/AlertBanner.jsx";
 import SelectedFileCard from "./components/SelectedFileCard.jsx";
+import ExportControls from "./components/ExportControls.jsx";
 import DocumentPreview from "./components/DocumentPreview.jsx";
 import ExtractionResults from "./components/ExtractionResults.jsx";
 
@@ -23,6 +29,7 @@ function App() {
     const [extractionResult, setExtractionResult] = useState(null);
     const [editedFields, setEditedFields] = useState(null);
     const [showSuccessBanner, setShowSuccessBanner] = useState(false);
+    const [exportStatus, setExportStatus] = useState({ variant: "success", message: "" });
 
     const fileInputRef = useRef(null);
     const isExtractingRef = useRef(false);
@@ -69,6 +76,7 @@ function App() {
         setExtractionResult(null);
         setEditedFields(null);
         setShowSuccessBanner(false);
+        setExportStatus({ variant: "success", message: "" });
         resetNativeInput();
     }
 
@@ -97,6 +105,7 @@ function App() {
         setExtractionResult(null);
         setEditedFields(null);
         setShowSuccessBanner(false);
+        setExportStatus({ variant: "success", message: "" });
         resetNativeInput();
     }
 
@@ -112,6 +121,7 @@ function App() {
         setExtractionResult(null);
         setEditedFields(null);
         setShowSuccessBanner(false);
+        setExportStatus({ variant: "success", message: "" });
 
         try {
             const response = await extractContractDocument(selectedFile);
@@ -134,6 +144,7 @@ function App() {
         setEditedFields((prev) =>
             prev ? updateSingleField(prev, key, nextRawValue) : prev
         );
+        setExportStatus({ variant: "success", message: "" });
     }
 
     function handleResetField(key) {
@@ -143,6 +154,7 @@ function App() {
         setEditedFields((prev) =>
             prev ? resetSingleField(prev, key, extractionResult) : prev
         );
+        setExportStatus({ variant: "success", message: "" });
     }
 
     function handleResetAllFields() {
@@ -150,6 +162,49 @@ function App() {
             return;
         }
         setEditedFields(resetAllFields(extractionResult));
+        setExportStatus({ variant: "success", message: "" });
+    }
+
+    function handleExportJson() {
+        if (!extractionResult || !editedFields || isExtractingRef.current) {
+            return;
+        }
+
+        try {
+            const filename = exportExtractionAsJson(extractionResult, editedFields);
+            setExportStatus({
+                variant: "success",
+                message: `Exported ${filename} (exact assessment JSON schema).`
+            });
+        } catch (err) {
+            setExportStatus({
+                variant: "error",
+                message: err.message || "Unable to export JSON."
+            });
+        }
+    }
+
+    function handleExportCsv() {
+        if (!extractionResult || !editedFields || isExtractingRef.current) {
+            return;
+        }
+
+        try {
+            const filename = exportExtractionAsCsv(extractionResult, editedFields);
+            setExportStatus({
+                variant: "success",
+                message: `Exported ${filename} (UTF-8 with BOM for spreadsheet compatibility).`
+            });
+        } catch (err) {
+            setExportStatus({
+                variant: "error",
+                message: err.message || "Unable to export CSV."
+            });
+        }
+    }
+
+    function handleDismissExportStatus() {
+        setExportStatus({ variant: "success", message: "" });
     }
 
     function handleDismissError() {
@@ -162,6 +217,11 @@ function App() {
     }
 
     const hasResult = Boolean(extractionResult && editedFields);
+    const canExport = hasResult && !isExtracting;
+    const exportValidation = hasResult
+        ? validateEditedFieldsForExport(editedFields)
+        : { valid: true, errors: [] };
+    const invalidFieldLabels = exportValidation.errors.map((item) => item.label);
 
     return (
         <div className={`page-shell ${hasResult ? "page-shell--wide" : ""}`}>
@@ -244,6 +304,15 @@ function App() {
                         />
                     ) : null}
                 </section>
+
+                <ExportControls
+                    canExport={canExport}
+                    invalidFieldLabels={invalidFieldLabels}
+                    exportStatus={exportStatus}
+                    onExportJson={handleExportJson}
+                    onExportCsv={handleExportCsv}
+                    onDismissStatus={handleDismissExportStatus}
+                />
 
                 <div className={hasResult ? "results-grid" : ""}>
                     <DocumentPreview file={selectedFile} />
