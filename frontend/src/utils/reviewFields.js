@@ -1,86 +1,134 @@
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const NON_NEGATIVE_NUMBER_REGEX = /^\d+(\.\d+)?$/;
 
+export const FIELD_SECTIONS = Object.freeze([
+    {
+        id: "parties",
+        title: "Contract & Parties",
+        arabicTitle: "العقد والأطراف"
+    },
+    {
+        id: "property",
+        title: "Property Address",
+        arabicTitle: "عنوان العقار"
+    },
+    {
+        id: "financial",
+        title: "Financials & Lease Term",
+        arabicTitle: "الإيجار ومدة العقد"
+    }
+]);
+
 export const STRUCTURED_FIELDS_CONFIG = Object.freeze([
     {
         key: "contract_number",
+        section: "parties",
         label: "Contract Number",
+        arabicLabel: null,
         dir: "ltr",
         lang: "en",
         inputType: "text",
+        multiline: false,
         placeholder: "e.g. AJM-2026-004821"
     },
     {
         key: "landlord_name_en",
+        section: "parties",
         label: "Landlord Name (English)",
+        arabicLabel: null,
         dir: "ltr",
         lang: "en",
         inputType: "text",
+        multiline: false,
         placeholder: "Enter landlord English name"
     },
     {
         key: "landlord_name_ar",
+        section: "parties",
         label: "Landlord Name (Arabic)",
+        arabicLabel: "اسم المؤجر",
         dir: "rtl",
         lang: "ar",
         inputType: "text",
+        multiline: false,
         placeholder: "أدخل اسم المؤجر بالعربية"
     },
     {
         key: "tenant_name_en",
+        section: "parties",
         label: "Tenant Name (English)",
+        arabicLabel: null,
         dir: "ltr",
         lang: "en",
         inputType: "text",
+        multiline: false,
         placeholder: "Enter tenant English name"
     },
     {
         key: "tenant_name_ar",
+        section: "parties",
         label: "Tenant Name (Arabic)",
+        arabicLabel: "اسم المستأجر",
         dir: "rtl",
         lang: "ar",
         inputType: "text",
+        multiline: false,
         placeholder: "أدخل اسم المستأجر بالعربية"
     },
     {
         key: "property_address_en",
+        section: "property",
         label: "Property Address (English)",
+        arabicLabel: null,
         dir: "ltr",
         lang: "en",
         inputType: "text",
+        multiline: true,
         placeholder: "Enter English property address"
     },
     {
         key: "property_address_ar",
+        section: "property",
         label: "Property Address (Arabic)",
+        arabicLabel: "عنوان العقار",
         dir: "rtl",
         lang: "ar",
         inputType: "text",
+        multiline: true,
         placeholder: "أدخل عنوان العقار بالعربية"
     },
     {
         key: "annual_rent_aed",
+        section: "financial",
         label: "Annual Rent (AED)",
+        arabicLabel: null,
         dir: "ltr",
         lang: "en",
         inputType: "number",
+        multiline: false,
         placeholder: "e.g. 38000"
     },
     {
         key: "start_date",
+        section: "financial",
         label: "Lease Start Date (YYYY-MM-DD)",
+        arabicLabel: null,
         dir: "ltr",
         lang: "en",
         inputType: "text",
+        multiline: false,
         maxLength: 10,
         placeholder: "YYYY-MM-DD"
     },
     {
         key: "end_date",
+        section: "financial",
         label: "Lease End Date (YYYY-MM-DD)",
+        arabicLabel: null,
         dir: "ltr",
         lang: "en",
         inputType: "text",
+        multiline: false,
         maxLength: 10,
         placeholder: "YYYY-MM-DD"
     }

@@ -1,4 +1,5 @@
 import {
+    FIELD_SECTIONS,
     STRUCTURED_FIELDS_CONFIG,
     formatOriginalReferenceValue,
     getModifiedFieldKeys,
@@ -54,7 +55,7 @@ function ExtractionResults({
                             isUnknown ? "status-pill--loading" : "status-pill--uploaded"
                         }`}
                     >
-                        {isUnknown ? "Unrelated Document (unknown)" : "Tenancy Contract"}
+                        {isUnknown ? "⚠ Unrelated Document (unknown)" : "✓ Tenancy Contract"}
                     </span>
                 </div>
 
@@ -87,7 +88,7 @@ function ExtractionResults({
 
             {warnings.length > 0 ? (
                 <div className="warnings-box" role="status">
-                    <p className="warnings-box__title">Extraction Warnings</p>
+                    <p className="warnings-box__title">⚠ Extraction Warnings</p>
                     <ul className="warnings-box__list">
                         {warnings.map((warning, index) => (
                             <li key={`${index}-${warning}`}>{warning}</li>
@@ -96,123 +97,219 @@ function ExtractionResults({
                 </div>
             ) : null}
 
-            <div className="fields-list" aria-label="Editable tenancy contract fields">
-                {STRUCTURED_FIELDS_CONFIG.map(
-                    ({ key, label, dir, lang, inputType, maxLength, placeholder }) => {
-                        const originalField = extracted_fields[key] || {
-                            value: null,
-                            confidence: 0
-                        };
-                        const originalValue = originalField.value ?? null;
-                        const rawConfidence = Number(originalField.confidence);
-                        const confidenceText = Number.isFinite(rawConfidence)
-                            ? rawConfidence.toFixed(2)
-                            : "0.00";
-                        const tier = getConfidenceTier(originalValue, rawConfidence);
+            <div className="field-groups" aria-label="Editable tenancy contract fields">
+                {FIELD_SECTIONS.map((section) => {
+                    const sectionFields = STRUCTURED_FIELDS_CONFIG.filter(
+                        (item) => item.section === section.id
+                    );
 
-                        const currentInputValue = editedFields[key] ?? "";
-                        const validation = validateEditedField(key, currentInputValue);
-                        const modified = isFieldModified(key, currentInputValue, originalValue);
-                        const inputId = `extract-field-${key}`;
-                        const errorId = `extract-error-${key}`;
+                    return (
+                        <fieldset key={section.id} className="field-group">
+                            <legend className="field-group__legend">
+                                <span>{section.title}</span>
+                                <span
+                                    className="field-group__legend-ar"
+                                    dir="rtl"
+                                    lang="ar"
+                                >
+                                    {section.arabicTitle}
+                                </span>
+                            </legend>
 
-                        return (
-                            <div
-                                key={key}
-                                className={`field-row ${
-                                    modified ? "field-row--modified" : ""
-                                } ${!validation.valid ? "field-row--invalid" : ""}`}
-                            >
-                                <div className="field-row__header">
-                                    <label htmlFor={inputId} className="field-row__label">
-                                        {label}
-                                    </label>
+                            <div className="fields-list">
+                                {sectionFields.map(
+                                    ({
+                                        key,
+                                        label,
+                                        arabicLabel,
+                                        dir,
+                                        lang,
+                                        inputType,
+                                        multiline,
+                                        maxLength,
+                                        placeholder
+                                    }) => {
+                                        const originalField = extracted_fields[key] || {
+                                            value: null,
+                                            confidence: 0
+                                        };
+                                        const originalValue = originalField.value ?? null;
+                                        const rawConfidence = Number(originalField.confidence);
+                                        const confidenceText = Number.isFinite(rawConfidence)
+                                            ? rawConfidence.toFixed(2)
+                                            : "0.00";
+                                        const tier = getConfidenceTier(
+                                            originalValue,
+                                            rawConfidence
+                                        );
 
-                                    <div className="field-row__badges">
-                                        {modified ? (
-                                            <span className="edit-pill edit-pill--modified">
-                                                Manually Edited
-                                            </span>
-                                        ) : originalValue === null ? (
-                                            <span className="edit-pill edit-pill--empty">
-                                                Missing (null)
-                                            </span>
-                                        ) : (
-                                            <span className="edit-pill edit-pill--ai">
-                                                AI Extracted
-                                            </span>
-                                        )}
+                                        const currentInputValue = editedFields[key] ?? "";
+                                        const validation = validateEditedField(
+                                            key,
+                                            currentInputValue
+                                        );
+                                        const modified = isFieldModified(
+                                            key,
+                                            currentInputValue,
+                                            originalValue
+                                        );
+                                        const inputId = `extract-field-${key}`;
+                                        const errorId = `extract-error-${key}`;
+                                        const sharedControlProps = {
+                                            id: inputId,
+                                            value: currentInputValue,
+                                            dir,
+                                            lang,
+                                            placeholder,
+                                            "aria-invalid": !validation.valid,
+                                            "aria-describedby": !validation.valid
+                                                ? errorId
+                                                : undefined,
+                                            className: [
+                                                "field-input",
+                                                multiline ? "field-textarea" : "",
+                                                dir === "rtl" ? "field-input--rtl" : "",
+                                                !validation.valid ? "field-input--invalid" : ""
+                                            ]
+                                                .filter(Boolean)
+                                                .join(" "),
+                                            onChange: (event) =>
+                                                onFieldChange(key, event.target.value)
+                                        };
 
-                                        <span
-                                            className={`confidence-badge confidence-badge--${tier}`}
-                                            title="Original AI-estimated review indicator (uncalibrated, unchanged by manual edits)"
-                                        >
-                                            AI Est. {confidenceText}
-                                        </span>
-                                    </div>
-                                </div>
+                                        return (
+                                            <div
+                                                key={key}
+                                                className={`field-row ${
+                                                    modified ? "field-row--modified" : ""
+                                                } ${
+                                                    !validation.valid ? "field-row--invalid" : ""
+                                                }`}
+                                            >
+                                                <div className="field-row__header">
+                                                    <label
+                                                        htmlFor={inputId}
+                                                        className="field-row__label"
+                                                    >
+                                                        <span>{label}</span>
+                                                        {arabicLabel ? (
+                                                            <span
+                                                                className="field-row__label-ar"
+                                                                dir="rtl"
+                                                                lang="ar"
+                                                            >
+                                                                {arabicLabel}
+                                                            </span>
+                                                        ) : null}
+                                                    </label>
 
-                                <div className="field-row__control">
-                                    <input
-                                        id={inputId}
-                                        type={inputType}
-                                        value={currentInputValue}
-                                        dir={dir}
-                                        lang={lang}
-                                        placeholder={placeholder}
-                                        maxLength={maxLength}
-                                        min={inputType === "number" ? "0" : undefined}
-                                        step={inputType === "number" ? "any" : undefined}
-                                        aria-invalid={!validation.valid}
-                                        aria-describedby={!validation.valid ? errorId : undefined}
-                                        className={`field-input ${
-                                            dir === "rtl" ? "field-input--rtl" : ""
-                                        } ${!validation.valid ? "field-input--invalid" : ""}`}
-                                        onChange={(event) =>
-                                            onFieldChange(key, event.target.value)
-                                        }
-                                    />
+                                                    <div className="field-row__badges">
+                                                        {modified ? (
+                                                            <span className="edit-pill edit-pill--modified">
+                                                                <span aria-hidden="true">✎</span>{" "}
+                                                                Manually Edited
+                                                            </span>
+                                                        ) : originalValue === null ? (
+                                                            <span className="edit-pill edit-pill--empty">
+                                                                <span aria-hidden="true">○</span>{" "}
+                                                                Missing (null)
+                                                            </span>
+                                                        ) : (
+                                                            <span className="edit-pill edit-pill--ai">
+                                                                <span aria-hidden="true">●</span>{" "}
+                                                                AI Extracted
+                                                            </span>
+                                                        )}
 
-                                    {modified ? (
-                                        <button
-                                            type="button"
-                                            className="btn btn-secondary btn-xs"
-                                            onClick={() => onResetField(key)}
-                                            aria-label={`Reset ${label} to original AI value`}
-                                        >
-                                            Reset
-                                        </button>
-                                    ) : null}
-                                </div>
+                                                        <span
+                                                            className={`confidence-badge confidence-badge--${tier}`}
+                                                            title="Original AI-estimated review indicator (uncalibrated, unchanged by manual edits)"
+                                                        >
+                                                            AI Est. {confidenceText}
+                                                        </span>
+                                                    </div>
+                                                </div>
 
-                                {!validation.valid ? (
-                                    <p id={errorId} className="field-row__error" role="alert">
-                                        {validation.error}
-                                    </p>
-                                ) : null}
+                                                <div className="field-row__control">
+                                                    {multiline ? (
+                                                        <textarea
+                                                            {...sharedControlProps}
+                                                            rows={2}
+                                                        />
+                                                    ) : (
+                                                        <input
+                                                            {...sharedControlProps}
+                                                            type={inputType}
+                                                            maxLength={maxLength}
+                                                            min={
+                                                                inputType === "number"
+                                                                    ? "0"
+                                                                    : undefined
+                                                            }
+                                                            step={
+                                                                inputType === "number"
+                                                                    ? "any"
+                                                                    : undefined
+                                                            }
+                                                        />
+                                                    )}
 
-                                {modified ? (
-                                    <p className="field-row__original">
-                                        <span>Original AI value: </span>
-                                        <span
-                                            dir={dir}
-                                            lang={lang}
-                                            className="field-row__original-val"
-                                        >
-                                            {formatOriginalReferenceValue(key, originalValue)}
-                                        </span>
-                                    </p>
-                                ) : null}
+                                                    {modified ? (
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn-secondary btn-xs"
+                                                            onClick={() => onResetField(key)}
+                                                            aria-label={`Reset ${label} to original AI value`}
+                                                        >
+                                                            Reset
+                                                        </button>
+                                                    ) : null}
+                                                </div>
+
+                                                {!validation.valid ? (
+                                                    <p
+                                                        id={errorId}
+                                                        className="field-row__error"
+                                                        role="alert"
+                                                    >
+                                                        {validation.error}
+                                                    </p>
+                                                ) : null}
+
+                                                {modified ? (
+                                                    <p className="field-row__original">
+                                                        <span>Original AI value: </span>
+                                                        <span
+                                                            dir={dir}
+                                                            lang={lang}
+                                                            className="field-row__original-val"
+                                                        >
+                                                            {formatOriginalReferenceValue(
+                                                                key,
+                                                                originalValue
+                                                            )}
+                                                        </span>
+                                                    </p>
+                                                ) : null}
+                                            </div>
+                                        );
+                                    }
+                                )}
                             </div>
-                        );
-                    }
-                )}
+                        </fieldset>
+                    );
+                })}
             </div>
 
             <div className="raw-text-sections" aria-label="Raw extracted document text">
                 <div className="raw-text-panel">
                     <div className="raw-text-panel__header">
-                        <h3 className="raw-text-panel__title">Raw Arabic Text</h3>
+                        <h3 className="raw-text-panel__title">
+                            Raw Arabic Text{" "}
+                            <span className="field-row__label-ar" dir="rtl" lang="ar">
+                                النص العربي المستخرج
+                            </span>
+                        </h3>
                         <span className="meta-pill">RTL · Original Output</span>
                     </div>
                     {extracted_fields.raw_arabic_text ? (

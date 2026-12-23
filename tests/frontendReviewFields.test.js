@@ -168,3 +168,143 @@ describe("Frontend Human-in-the-Loop reviewFields.js helpers", () => {
         assert.deepEqual(review.getModifiedFieldKeys(freshDraft, reExtractedResult), []);
     });
 });
+
+
+describe("Rendered React UI — bilingual direction, multiline addresses & accessibility", () => {
+    let viteServer;
+    let React;
+    let renderToStaticMarkup;
+    let ExtractionResults;
+    let App;
+    let review;
+
+    before(async () => {
+        const path = require("node:path");
+        const { pathToFileURL } = require("node:url");
+        const frontendDir = path.resolve(__dirname, "..", "frontend");
+
+        const viteModule = await import(
+            pathToFileURL(path.join(frontendDir, "node_modules", "vite", "dist", "node", "index.js")).href
+        );
+        React = (
+            await import(
+                pathToFileURL(path.join(frontendDir, "node_modules", "react", "index.js")).href
+            )
+        ).default;
+        const reactDomServer = await import(
+            pathToFileURL(
+                path.join(frontendDir, "node_modules", "react-dom", "server.node.js")
+            ).href
+        );
+        renderToStaticMarkup = reactDomServer.renderToStaticMarkup;
+
+        viteServer = await viteModule.createServer({
+            root: frontendDir,
+            server: { middlewareMode: true },
+            appType: "custom",
+            logLevel: "silent"
+        });
+
+        review = await viteServer.ssrLoadModule("/src/utils/reviewFields.js");
+        ExtractionResults = (
+            await viteServer.ssrLoadModule("/src/components/ExtractionResults.jsx")
+        ).default;
+        App = (await viteServer.ssrLoadModule("/src/App.jsx")).default;
+    });
+
+    it("renders paired Arabic labels, RTL/LTR attributes, multiline address textareas, and all 10 labeled fields", async () => {
+        const result = makeOriginalResult();
+        result.extracted_fields.property_address_en.value =
+            "Building C, Apartment 905, Al Reem Island, Abu Dhabi, United Arab Emirates";
+        result.extracted_fields.property_address_ar.value =
+            "المبنى ج، شقة ٩٠٥، جزيرة الريم، أبوظبي، الإمارات العربية المتحدة";
+
+        const editedFields = review.createEditableFieldsFromResult(result);
+        const html = renderToStaticMarkup(
+            React.createElement(ExtractionResults, {
+                result,
+                editedFields,
+                onFieldChange: () => {},
+                onResetField: () => {},
+                onResetAll: () => {}
+            })
+        );
+
+        // 3 semantic fieldset groups + bilingual legends
+        assert.match(html, /Contract &amp; Parties/);
+        assert.match(html, /العقد والأطراف/);
+        assert.match(html, /Property Address/);
+        assert.match(html, /عنوان العقار/);
+        assert.match(html, /Financials &amp; Lease Term/);
+
+        // All 10 labels & matching IDs present
+        for (const field of review.STRUCTURED_FIELDS_CONFIG) {
+            assert.ok(
+                html.includes(`for="extract-field-${field.key}"`),
+                `Missing label for ${field.key}`
+            );
+            assert.ok(
+                html.includes(`id="extract-field-${field.key}"`),
+                `Missing control id for ${field.key}`
+            );
+        }
+
+        // Paired Arabic labels & RTL direction on Arabic fields
+        assert.ok(html.includes("اسم المؤجر"));
+        assert.ok(html.includes("اسم المستأجر"));
+        assert.ok(html.includes("عنوان العقار"));
+        assert.match(
+            html,
+            /<input[^>]*id="extract-field-landlord_name_ar"[^>]*dir="rtl"[^>]*lang="ar"/
+        );
+        assert.match(
+            html,
+            /<input[^>]*id="extract-field-landlord_name_en"[^>]*dir="ltr"[^>]*lang="en"/
+        );
+
+        // Multiline <textarea> controls for both English and Arabic property addresses
+        assert.match(
+            html,
+            /<textarea[^>]*id="extract-field-property_address_en"[^>]*dir="ltr"[^>]*lang="en"/
+        );
+        assert.match(
+            html,
+            /<textarea[^>]*id="extract-field-property_address_ar"[^>]*dir="rtl"[^>]*lang="ar"/
+        );
+
+        // Separate raw text boxes with explicit dir/lang
+        assert.match(html, /<pre class="raw-text-box raw-text-box--rtl" dir="rtl" lang="ar">/);
+        assert.match(html, /<pre class="raw-text-box raw-text-box--ltr" dir="ltr" lang="en">/);
+    });
+
+    it("renders Manually Edited indicators, original AI value, unchanged confidence, and invalid rent ARIA alerts", () => {
+        const result = makeOriginalResult();
+        let editedFields = review.createEditableFieldsFromResult(result);
+        editedFields = review.updateSingleField(editedFields, "contract_number", "AJM-EDITED-01");
+        editedFields = review.updateSingleField(editedFields, "annual_rent_aed", "-500");
+
+        const html = renderToStaticMarkup(
+            React.createElement(ExtractionResults, {
+                result,
+                editedFields,
+                onFieldChange: () => {},
+                onResetField: () => {},
+                onResetAll: () => {}
+            })
+        );
+
+        assert.ok(html.includes("Manually Edited"));
+        assert.ok(html.includes("Original AI value:"));
+        assert.ok(html.includes("AJM-2026-004821"));
+        assert.ok(html.includes("AI Est. 0.99"));
+        assert.match(html, /id="extract-field-annual_rent_aed"[^>]*aria-invalid="true"/);
+        assert.match(html, /id="extract-error-annual_rent_aed"[^>]*role="alert"/);
+    });
+
+    it("renders skip-to-main-workspace accessibility link and main landmark in App", async () => {
+        const html = renderToStaticMarkup(React.createElement(App));
+        assert.ok(html.includes('href="#main-workspace"'));
+        assert.ok(html.includes('id="main-workspace"'));
+        await viteServer.close();
+    });
+});

@@ -165,9 +165,13 @@ function App() {
 
     return (
         <div className={`page-shell ${hasResult ? "page-shell--wide" : ""}`}>
+            <a href="#main-workspace" className="skip-link">
+                Skip to main workspace
+            </a>
+
             <Header />
 
-            <main className="workspace">
+            <main id="main-workspace" className="workspace">
                 <section className="upload-card" aria-labelledby="upload-heading">
                     <div className="upload-card__header">
                         <h2 id="upload-heading" className="upload-card__title">
@@ -205,6 +209,19 @@ function App() {
                             onRemove={handleRemoveFile}
                         />
                     )}
+
+                    {isExtracting ? (
+                        <div className="loading-banner" role="status" aria-live="polite">
+                            <span
+                                className="spinner spinner--primary"
+                                aria-hidden="true"
+                            />
+                            <span>
+                                Running bilingual vision extraction on the server. Your document
+                                preview remains available below...
+                            </span>
+                        </div>
+                    ) : null}
 
                     <AlertBanner
                         message={errorMessage}
