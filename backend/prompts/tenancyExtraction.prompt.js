@@ -33,10 +33,12 @@ Follow these strict extraction rules:
 - Do not silently omit visible text because it does not fit one of the structured fields.
 
 6. CONFIDENCE ESTIMATION (0.0 to 1.0)
-- Every one of the ten structured fields must include a numeric "confidence" between 0.0 and 1.0:
-  - 0.90 to 1.00: clearly legible and unambiguous.
-  - 0.60 to 0.89: legible despite mild skew, blur, stamps, or low contrast.
-  - 0.01 to 0.59: partially obscured or uncertain.
+- Score each of the ten structured fields INDEPENDENTLY using two-decimal granularity (for example: 0.96, 0.88, 0.74) based on actual visual legibility and extraction certainty — do NOT assign a blanket 1.0 to every field.
+- Apply these bands honestly:
+  - 0.98 to 1.00: reserve strictly for pristine, sharp digital text with zero blur, skew, stamp overlap, or format ambiguity.
+  - 0.88 to 0.97: clearly readable text from rasterized/compressed scans, multi-line fields (such as Arabic or English addresses), or values that required normalization (such as parsing formatted currency into a number or converting written dates to YYYY-MM-DD).
+  - 0.65 to 0.87: readable despite noticeable skew, rotation, low lighting, low contrast, mild blur, watermark/stamp overlap, or dense Arabic script with minor character ambiguity.
+  - 0.01 to 0.64: partially obscured, faded, cropped, or uncertain (also add a concise note in "warnings").
   - 0.0: REQUIRED whenever "value" is null.
 `.trim();
 
