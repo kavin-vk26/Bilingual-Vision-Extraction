@@ -9,6 +9,7 @@ const {
     validateDeclaredFileType,
     verifyFileSignature
 } = require("../utils/fileValidation");
+const { validateSinglePagePdfFile } = require("../utils/pdfValidation");
 const { cleanupFile } = require("../utils/fileCleanup");
 
 const UPLOAD_FIELD_NAME = "document";
@@ -71,9 +72,23 @@ async function validateUploadedDocument(req, res, next) {
             return next(err);
         }
 
+        let pageCount = null;
+        if (signatureCheck.detectedMime === "application/pdf") {
+            const pdfCheck = await validateSinglePagePdfFile(req.file.path);
+            if (!pdfCheck.valid) {
+                await cleanupFile(req.file.path);
+                const err = new Error(pdfCheck.reason);
+                err.status = 400;
+                err.code = pdfCheck.code;
+                return next(err);
+            }
+            pageCount = pdfCheck.pageCount;
+        }
+
         req.fileValidation = {
             sanitizedOriginalName: sanitizeOriginalFilename(req.file.originalname),
-            detectedMimeType: signatureCheck.detectedMime
+            detectedMimeType: signatureCheck.detectedMime,
+            pageCount
         };
 
         return next();

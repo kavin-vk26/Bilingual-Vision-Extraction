@@ -19,6 +19,7 @@ export async function uploadDocument(file, options = {}) {
     const {
         baseUrl = getApiBaseUrl(),
         fetchImpl = globalThis.fetch,
+        token,
         signal
     } = options;
 
@@ -30,14 +31,22 @@ export async function uploadDocument(file, options = {}) {
     const formData = new FormData();
     formData.append(UPLOAD_FIELD_NAME, file);
 
+    // Do NOT set Content-Type manually so the browser generates the multipart boundary
+    const fetchOptions = {
+        method: "POST",
+        body: formData,
+        signal
+    };
+
+    if (typeof token === "string" && token.trim()) {
+        fetchOptions.headers = {
+            Authorization: `Bearer ${token.trim()}`
+        };
+    }
+
     let response;
     try {
-        // Do NOT set Content-Type manually so the browser generates the multipart boundary
-        response = await fetchImpl(endpoint, {
-            method: "POST",
-            body: formData,
-            signal
-        });
+        response = await fetchImpl(endpoint, fetchOptions);
     } catch (err) {
         if (err?.name === "AbortError") {
             throw err;

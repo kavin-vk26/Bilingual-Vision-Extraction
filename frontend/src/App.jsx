@@ -12,8 +12,10 @@ import {
     exportExtractionAsJson,
     validateEditedFieldsForExport
 } from "./utils/exportUtils.js";
+import { requestAccessToken } from "./services/authApi.js";
 import { extractContractDocument } from "./services/extractionApi.js";
 import Header from "./components/Header.jsx";
+import AuthPanel from "./components/AuthPanel.jsx";
 import DropZone from "./components/DropZone.jsx";
 import AlertBanner from "./components/AlertBanner.jsx";
 import SelectedFileCard from "./components/SelectedFileCard.jsx";
@@ -22,6 +24,11 @@ import DocumentPreview from "./components/DocumentPreview.jsx";
 import ExtractionResults from "./components/ExtractionResults.jsx";
 
 function App() {
+    // JWT session stays strictly in React memory (never persisted to localStorage)
+    const [authSession, setAuthSession] = useState(null);
+    const [isSigningIn, setIsSigningIn] = useState(false);
+    const [authError, setAuthError] = useState("");
+
     const [selectedFile, setSelectedFile] = useState(null);
     const [errorMessage, setErrorMessage] = useState("");
     const [canRetry, setCanRetry] = useState(false);
@@ -53,6 +60,39 @@ function App() {
         if (fileInputRef.current) {
             fileInputRef.current.value = "";
         }
+    }
+
+    async function handleSignIn(credentials) {
+        if (isSigningIn) {
+            return false;
+        }
+
+        setIsSigningIn(true);
+        setAuthError("");
+
+        try {
+            const session = await requestAccessToken(credentials);
+            setAuthSession(session);
+            // Clear any prior 401 session error so user can immediately extract
+            setErrorMessage((prev) =>
+                prev && /sign in|session/i.test(prev) ? "" : prev
+            );
+            return true;
+        } catch (err) {
+            setAuthError(err.message || "Unable to sign in. Please try again.");
+            return false;
+        } finally {
+            setIsSigningIn(false);
+        }
+    }
+
+    function handleSignOut() {
+        setAuthSession(null);
+        setAuthError("");
+    }
+
+    function handleDismissAuthError() {
+        setAuthError("");
     }
 
     function handleFilesSelected(fileList) {
@@ -114,6 +154,14 @@ function App() {
             return;
         }
 
+        if (!authSession?.token) {
+            setErrorMessage(
+                "Please sign in to your API session above before extracting a contract. Your selected document is preserved."
+            );
+            setCanRetry(false);
+            return;
+        }
+
         isExtractingRef.current = true;
         setIsExtracting(true);
         setErrorMessage("");
@@ -124,12 +172,17 @@ function App() {
         setExportStatus({ variant: "success", message: "" });
 
         try {
-            const response = await extractContractDocument(selectedFile);
+            const response = await extractContractDocument(selectedFile, {
+                token: authSession.token
+            });
             setExtractionResult(response);
             setEditedFields(createEditableFieldsFromResult(response));
             setShowSuccessBanner(true);
         } catch (err) {
-            // Selected document stays preserved so the user can inspect or retry manually
+            if (err.authError || err.status === 401) {
+                setAuthSession(null);
+            }
+            // Selected document stays preserved so the user can sign in or retry manually
             setErrorMessage(
                 err.message || "Document extraction failed. Please try again."
             );
@@ -232,14 +285,24 @@ function App() {
             <Header />
 
             <main id="main-workspace" className="workspace">
+                <AuthPanel
+                    session={authSession}
+                    isSigningIn={isSigningIn}
+                    authError={authError}
+                    onSignIn={handleSignIn}
+                    onSignOut={handleSignOut}
+                    onDismissError={handleDismissAuthError}
+                />
+
                 <section className="upload-card" aria-labelledby="upload-heading">
                     <div className="upload-card__header">
                         <h2 id="upload-heading" className="upload-card__title">
                             Upload Tenancy Contract
                         </h2>
                         <p className="upload-card__description">
-                            Drag and drop or select a bilingual Arabic–English tenancy contract,
-                            preview it, and review or edit the extracted fields.
+                            Drag and drop or select a bilingual Arabic–English tenancy contract
+                            (PNG, JPG, or single-page PDF), preview it, and review or edit the
+                            extracted fields.
                         </p>
                     </div>
 

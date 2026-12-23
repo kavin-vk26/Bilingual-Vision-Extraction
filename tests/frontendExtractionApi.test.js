@@ -1,5 +1,6 @@
 const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
@@ -7,13 +8,16 @@ const path = require("node:path");
 
 const isolatedUploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "bve-fe-extract-test-"));
 process.env.UPLOAD_DIR = isolatedUploadDir;
+process.env.JWT_SECRET = crypto.randomBytes(32).toString("hex");
 
 const app = require("../backend/app");
+const { issueAccessToken, REVIEWER_SCOPES } = require("../backend/services/jwt.service");
 
 describe("Frontend extractionApi.js — failure handling, verbatim data & single-attempt guarantees", () => {
     let extractionApi;
     let server;
     let baseUrl;
+    let authToken;
     const samplePdf = new File(
         [Buffer.from("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n")],
         "contract.pdf",
@@ -22,6 +26,11 @@ describe("Frontend extractionApi.js — failure handling, verbatim data & single
 
     before(async () => {
         extractionApi = await import("../frontend/src/services/extractionApi.js");
+        authToken = issueAccessToken({
+            subject: "frontend_extract_test",
+            role: "reviewer",
+            scopes: REVIEWER_SCOPES
+        }).token;
         server = http.createServer(app);
         await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
         baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -171,7 +180,7 @@ describe("Frontend extractionApi.js — failure handling, verbatim data & single
         );
 
         await assert.rejects(
-            () => extractionApi.extractContractDocument(corruptedPng, { baseUrl }),
+            () => extractionApi.extractContractDocument(corruptedPng, { baseUrl, token: authToken }),
             (err) => {
                 assert.equal(err.status, 400);
                 assert.equal(err.retryable, false);

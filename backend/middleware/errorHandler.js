@@ -1,5 +1,6 @@
 const multer = require("multer");
 const { MAX_FILE_SIZE_MB } = require("../config/env");
+const { sanitizeLogMessage } = require("../utils/logSanitizer");
 
 function mapMulterError(err) {
     switch (err.code) {
@@ -49,7 +50,8 @@ function errorHandler(err, req, res, next) {
 
     const isProduction = process.env.NODE_ENV === "production";
 
-    console.error(`[${statusCode}] ${err.message || "Unhandled error"}`);
+    const safeLogMessage = sanitizeLogMessage(err.message || "Unhandled error");
+    console.error(`[${statusCode}] ${safeLogMessage}`);
 
     if (statusCode >= 500) {
         const safeClientMessage = err.isGeminiError
