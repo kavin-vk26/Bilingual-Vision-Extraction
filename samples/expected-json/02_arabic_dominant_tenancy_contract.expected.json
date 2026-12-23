@@ -1,0 +1,49 @@
+{
+  "document_type": "tenancy_contract",
+  "processing_time_ms": 0,
+  "extracted_fields": {
+    "contract_number": {
+      "value": "SHJ-2027-209841",
+      "confidence": 1
+    },
+    "landlord_name_en": {
+      "value": null,
+      "confidence": 0
+    },
+    "landlord_name_ar": {
+      "value": "فهد المزروعي",
+      "confidence": 1
+    },
+    "tenant_name_en": {
+      "value": null,
+      "confidence": 0
+    },
+    "tenant_name_ar": {
+      "value": "ليلى الحسن",
+      "confidence": 1
+    },
+    "property_address_en": {
+      "value": null,
+      "confidence": 0
+    },
+    "property_address_ar": {
+      "value": "شقة 304، برج النخيل، الشارقة، الإمارات",
+      "confidence": 1
+    },
+    "annual_rent_aed": {
+      "value": 48000,
+      "confidence": 1
+    },
+    "start_date": {
+      "value": "2027-04-01",
+      "confidence": 1
+    },
+    "end_date": {
+      "value": "2028-03-31",
+      "confidence": 1
+    },
+    "raw_arabic_text": "عقد إيجار سكني إمارة الشارقة - نموذج اختبار تجريبي افتراضي رقم العقد: SHJ-2027-209841 اسم المؤجر: فهد المزروعي اسم المستأجر: ليلى الحسن عنوان العقار: شقة 304، برج النخيل، الشارقة، الإمارات الإيجار السنوي: 48,000 درهم إماراتي سنوياً تاريخ بداية العقد: 2027-04-01 تاريخ نهاية العقد: 2028-03-31 نموذج تجريبي افتراضي لأغراض الاختبار البرمجي فقط - بيانات غير حقيقية",
+    "raw_english_text": ""
+  },
+  "warnings": []
+}

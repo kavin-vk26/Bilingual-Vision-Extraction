@@ -1,0 +1,49 @@
+{
+  "document_type": "tenancy_contract",
+  "processing_time_ms": 0,
+  "extracted_fields": {
+    "contract_number": {
+      "value": "DXB-2027-318904",
+      "confidence": 1
+    },
+    "landlord_name_en": {
+      "value": "Nadia Mansour",
+      "confidence": 1
+    },
+    "landlord_name_ar": {
+      "value": null,
+      "confidence": 0
+    },
+    "tenant_name_en": {
+      "value": "Arjun Deshmukh",
+      "confidence": 1
+    },
+    "tenant_name_ar": {
+      "value": null,
+      "confidence": 0
+    },
+    "property_address_en": {
+      "value": "Unit 809, Creekside Residence, Dubai, UAE",
+      "confidence": 1
+    },
+    "property_address_ar": {
+      "value": null,
+      "confidence": 0
+    },
+    "annual_rent_aed": {
+      "value": 65000,
+      "confidence": 1
+    },
+    "start_date": {
+      "value": "2027-05-01",
+      "confidence": 1
+    },
+    "end_date": {
+      "value": "2028-04-30",
+      "confidence": 1
+    },
+    "raw_arabic_text": "",
+    "raw_english_text": "RESIDENTIAL TENANCY CONTRACT Dubai / UAE Synthetic Test Contract Contract Number: DXB-2027-318904 Landlord Name: Nadia Mansour Tenant Name: Arjun Deshmukh Property Address: Unit 809, Creekside Residence, Dubai, UAE Annual Rent: AED 65,000 per year Refundable Security Deposit: AED 4,000 (not part of annual rent) Lease Start Date: 2027-05-01 Lease End Date: 2028-04-30 SYNTHETIC TEST SAMPLE — FICTIONAL DATA STRICTLY FOR TECHNICAL EVALUATION"
+  },
+  "warnings": []
+}

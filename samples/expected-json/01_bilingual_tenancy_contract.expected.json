@@ -1,0 +1,49 @@
+{
+  "document_type": "tenancy_contract",
+  "processing_time_ms": 0,
+  "extracted_fields": {
+    "contract_number": {
+      "value": "AJM-2027-104215",
+      "confidence": 1
+    },
+    "landlord_name_en": {
+      "value": "Rashid Al Suwaidi",
+      "confidence": 1
+    },
+    "landlord_name_ar": {
+      "value": "راشد السويدي",
+      "confidence": 1
+    },
+    "tenant_name_en": {
+      "value": "Meera Krishnan",
+      "confidence": 1
+    },
+    "tenant_name_ar": {
+      "value": "ميرا كريشنان",
+      "confidence": 1
+    },
+    "property_address_en": {
+      "value": "Apt 512, Al Khor Tower 3, Ajman, UAE",
+      "confidence": 1
+    },
+    "property_address_ar": {
+      "value": "شقة 512، برج الخور 3، عجمان، الإمارات",
+      "confidence": 1
+    },
+    "annual_rent_aed": {
+      "value": 42000,
+      "confidence": 1
+    },
+    "start_date": {
+      "value": "2027-03-01",
+      "confidence": 1
+    },
+    "end_date": {
+      "value": "2028-02-29",
+      "confidence": 1
+    },
+    "raw_arabic_text": "عقد إيجار سكني نموذج عقد إيجار تجريبي افتراضي - الإمارات رقم العقد: AJM-2027-104215 اسم المؤجر: راشد السويدي اسم المستأجر: ميرا كريشنان عنوان العقار: شقة 512، برج الخور 3، عجمان، الإمارات الإيجار السنوي: 42,000 درهم إماراتي سنوياً تاريخ بداية العقد: 2027-03-01 تاريخ نهاية العقد: 2028-02-29",
+    "raw_english_text": "TENANCY CONTRACT Ajman / UAE Standard Lease (Synthetic Sample) Contract No.: AJM-2027-104215 Landlord Name: Rashid Al Suwaidi Tenant Name: Meera Krishnan Property Address: Apt 512, Al Khor Tower 3, Ajman, UAE Annual Rent: AED 42,000 / year Lease Start Date: 2027-03-01 Lease End Date: 2028-02-29 SYNTHETIC TEST SAMPLE — FICTIONAL DATA STRICTLY FOR TECHNICAL EVALUATION"
+  },
+  "warnings": []
+}
