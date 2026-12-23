@@ -28,15 +28,17 @@ export function mapExtractionHttpError(status, backendMessage) {
             };
         case 503:
             return {
-                message:
-                    "The AI extraction service is temporarily unavailable (503). Your selected document is preserved — please click Retry.",
+                message: cleanBackendMessage
+                    ? `${cleanBackendMessage.replace(/\.$/, "")} (503). Your selected document is preserved — please click Retry.`
+                    : "The AI extraction service is temporarily unavailable (503). Your selected document is preserved — please click Retry.",
                 retryable: true,
                 authError: false
             };
         case 429:
             return {
-                message:
-                    "AI rate limit or quota exceeded (429). Please wait a moment and click Retry.",
+                message: cleanBackendMessage
+                    ? `${cleanBackendMessage.replace(/\.$/, "")} (429). Please wait a moment and click Retry.`
+                    : "AI rate limit or quota exceeded (429). Please wait a moment and click Retry.",
                 retryable: true,
                 authError: false
             };

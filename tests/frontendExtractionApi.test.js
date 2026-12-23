@@ -191,4 +191,22 @@ describe("Frontend extractionApi.js — failure handling, verbatim data & single
 
         assert.deepEqual(fs.readdirSync(isolatedUploadDir), []);
     });
+
+    it("preserves specific backend 429 rate-limit and 503 concurrency-limit messages accurately", () => {
+        const concurrency = extractionApi.mapExtractionHttpError(
+            503,
+            "The server is currently processing the maximum number of concurrent extractions. Please retry shortly."
+        );
+        assert.equal(concurrency.retryable, true);
+        assert.match(concurrency.message, /maximum number of concurrent extractions/i);
+        assert.match(concurrency.message, /503/);
+
+        const apiRateLimit = extractionApi.mapExtractionHttpError(
+            429,
+            "Extraction rate limit exceeded. Please wait before retrying."
+        );
+        assert.equal(apiRateLimit.retryable, true);
+        assert.match(apiRateLimit.message, /Extraction rate limit exceeded/i);
+        assert.match(apiRateLimit.message, /429/);
+    });
 });
