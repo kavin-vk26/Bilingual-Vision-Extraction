@@ -1,436 +1,286 @@
 # Bilingual Vision Extraction
 
-An end-to-end AI document intelligence application for extracting, reviewing, editing, and exporting structured information from bilingual **Arabic and English** UAE tenancy contracts, built with strict input validation, scoped JWT authentication, and AES-256-GCM authenticated encryption.
+End-to-end AI document intelligence pipeline for extracting, reviewing, editing, and exporting structured data from bilingual **Arabic (RTL) and English (LTR)** UAE tenancy contracts—built with scoped JWT authentication, AES-256-GCM payload encryption, and strict schema validation.
 
-> **Privacy Notice:** Use only synthetic, publicly available, or redacted sample documents for testing and demonstrations. Never upload real government IDs or personal tenancy contracts to third-party APIs or commit them to Git.
-
----
-
-## A. Project Overview
-
-### Problem Statement
-Real-estate and property-management teams in the UAE routinely process tenancy contracts written in mixed **Arabic (RTL)** and **English (LTR)** layouts—often uploaded as scanned images, phone photos, or single-page PDFs with varying lighting, skew, or missing bilingual fields. Manual data entry is slow and error-prone, while naive OCR pipelines frequently scramble bidirectional Arabic–English tables and lack security controls for sensitive identity data (PII).
-
-### Proposed Solution
-**Bilingual Vision Extraction** provides a three-layer, stateless document intelligence pipeline:
-1. A responsive **React + Vite** frontend with live document preview, RTL/LTR rendering, human-in-the-loop editing, and validated JSON/CSV export.
-2. A hardened **Node.js + Express 5** backend enforcing scoped HS256 JWT authentication, multi-layer file/PDF validation (`Multer` + magic bytes + `pdf-lib`), `Sharp` image preprocessing, immediate temporary-file cleanup, rate/concurrency limiting, and `AES-256-GCM` authenticated payload encryption.
-3. A **Google Gemini Vision (`gemini-3.5-flash-lite`) + Zod v4** extraction pipeline returning a strictly validated assessment JSON schema with per-field AI confidence indicators and warnings.
-
-### Main Objectives & Intended Users
-- **Intended Users:** Property-management operations reviewers, leasing coordinators, and backend real-estate systems ingesting bilingual UAE tenancy agreements.
-- **Core Objectives:** High-accuracy bilingual extraction without cross-language hallucination, strict schema predictability, transparent human-in-the-loop review, and strong transport/API/PII security hygiene without unnecessary database or infrastructure complexity.
+> **Privacy Notice:** Use only synthetic, publicly available, or redacted sample documents for testing and demos. Never upload real government IDs or personal tenancy contracts to third-party APIs or commit them to Git.
 
 ---
 
-## B. Features
+## 1. Overview & Key Features
 
-- **Drag-and-Drop & File-Picker Upload:** Supports **PNG, JPG/JPEG, and single-page PDF** documents up to **5 MB**, with client-side validation and live local preview (`URL.createObjectURL` with `URL.revokeObjectURL` cleanup).
-- **Arabic–English Vision Extraction:** Powered by Google Gemini Vision (`@google/genai`), handling bilingual, Arabic-only, English-only, missing-field, low-contrast, skewed, and unrelated documents without inventing or translating missing values.
-- **Image Preprocessing (Sharp):** EXIF auto-rotation, aspect-ratio-preserving downscaling (`<= 2048 px`), conservative luminance/contrast enhancement for dim/faded scans, decompression-bomb protection (`25 MP` limit), and zero-rasterization PDF passthrough.
-- **Strict Structured JSON Schema (Zod v4):** Guarantees exact property names, real UTC calendar date validation (`YYYY-MM-DD`), numeric AED annual rent, `null` + `0.0` confidence for missing fields, and `document_type: "unknown"` for unrelated documents.
-- **Transparent Confidence & Latency Display:** Shows backend end-to-end `processing_time_ms` and unmodified AI-estimated confidence indicators with an explicit notice that scores are not statistically calibrated probabilities.
-- **Human-in-the-Loop Editing & Bilingual RTL/LTR UI:** Side-by-side desktop view (sticky preview), paired English/Arabic labels, `dir="rtl"` / `lang="ar"` + selective `unicode-bidi: isolate` for Arabic, `dir="ltr"` for English, immutable original AI results, `Manually Edited` indicators, per-field Reset and Reset All, and WCAG 2.1 AA contrast.
-- **Validated JSON & CSV Export:** Client-side Blob downloads generating schema-exact formatted UTF-8 JSON (zero frontend-only keys) and spreadsheet-safe UTF-8 BOM CSV with RFC 4180 quoting and text-only formula-injection neutralization.
-- **Layered Security Controls:** HS256-pinned JWT authentication (`401`/`403` scopes), startup `scrypt` password hashing, opt-in service-scoped AES-256-GCM encrypted envelopes, `pdf-lib` single-page/encrypted/malformed PDF validation, rate limiting, concurrency capping, strict CORS, Helmet, `Cache-Control: no-store`, and PII/secret log sanitization.
+**Problem:** UAE tenancy contracts combine right-to-left Arabic and left-to-right English tables, often uploaded as photos, scans, or PDFs with skew, low contrast, or missing fields. Manual entry is slow and error-prone, while naive OCR scrambles bidirectional layouts and lacks PII security controls.
 
----
+**Solution:** A clean, stateless three-layer pipeline (**React + Vite** frontend → **Node.js + Express 5** secured API → **Gemini Vision + Zod** extraction) that extracts 10 structured fields + raw bilingual text into the exact assessment JSON schema without persisting sensitive files to disk.
 
-## C. Technology Stack
-
-### Frontend
-| Technology | Purpose |
-| --- | --- |
-| **React 19** | Component-based UI managing in-memory auth session, file preview, immutable AI results, separate editable state, and validation feedback |
-| **Vite 6** | Fast local HMR dev server and optimized production bundler (`frontend/dist/`) |
-| **JavaScript (ES Modules)** | Pure, independently unit-testable validation, review-state, export, and API client utilities |
-| **CSS3 (Plain Responsive CSS)** | WCAG AA design tokens, CSS logical properties, selective `unicode-bidi: isolate`, and desktop/tablet/mobile layouts without CSS framework overhead |
-
-### Backend
-| Technology | Purpose |
-| --- | --- |
-| **Node.js (v24 CommonJS)** | Backend runtime with built-in `node:crypto` and `node:test` |
-| **Express.js 5** | Versioned `/api/v1` REST API routing, middleware pipeline, and centralized error handling |
-| **Multer 2** | Multipart file upload handling enforcing 5 MB cap, single-file cap, MIME/extension filter, and UUID temporary filenames |
-| **Sharp (`libvips`)** | High-speed buffer-based image preprocessing (EXIF rotation, resizing, conservative lighting enhancement, `25 MP` pixel-bomb protection) |
-| **pdf-lib** | Pure-JS structural PDF parser enforcing single-page PDFs and rejecting malformed or password-encrypted PDFs |
-| **@google/genai (Gemini API)** | Multimodal Vision-Language Model integration (`gemini-3.5-flash-lite`) with `temperature: 0`, native JSON Schema, and `AbortController` timeouts |
-| **Zod 4** | Strict runtime schema validation enforcing exact response keys, types, real calendar dates, and `null => confidence: 0.0` invariants |
-| **jsonwebtoken** | RFC 7519 JWT signing and verification with explicit `algorithms: ["HS256"]`, `iss`, `aud`, `exp`, and `nbf` checks |
-| **Node.js `crypto`** | Memory-hard `scryptSync` startup password hashing, `timingSafeEqual` constant-time checks, `randomUUID` filenames, and `AES-256-GCM` authenticated encryption |
-| **Helmet & CORS** | Security HTTP headers (CSP, frameguard, referrer policy, production-only HSTS) and strict environment-driven origin allowlist |
-
-### Testing & Verification
-| Tool | Purpose |
-| --- | --- |
-| **Node.js `node:test` & `node:assert/strict`** | 95 automated unit, security, reliability, SSR UI, and end-to-end tests across 12 test files |
-| **Evaluation Scripts (`scripts/`)** | Reproducible live Gemini accuracy/confidence evaluation (`evaluate-ai-accuracy.js`, `generate-samples.js`, `evaluate-samples.js`) |
-| **Postman / `curl` / `fetch`** | Interactive API endpoint, JWT `401`/`403`, and encrypted envelope verification |
+### Key Features
+- **Upload & Live Preview:** Drag-and-drop or file picker for **PNG, JPG/JPEG, and single-page PDF** (max 5 MB) with instant local preview (`URL.createObjectURL` + `URL.revokeObjectURL` cleanup).
+- **Bilingual Arabic–English Extraction:** Handles bilingual, Arabic-only, English-only, missing-field, low-contrast, skewed, and unrelated documents without cross-language translation or hallucination.
+- **Side-by-Side RTL/LTR Review & Editing:** Sticky desktop preview alongside 10 editable fields (`dir="rtl"` / `lang="ar"` for Arabic, `dir="ltr"` for English), immutable original AI output, `Manually Edited` indicators, per-field Reset & Reset All, and transparent latency/confidence display.
+- **Validated JSON & CSV Export:** Client-side downloads for **schema-exact JSON** and **UTF-8 BOM CSV** (Excel Arabic compatible, RFC 4180 multiline-safe, text-only formula-injection protected).
+- **End-to-End Security:** HS256-pinned JWT auth (`401`/`403` scopes), startup `scrypt` password hashing, service-scoped AES-256-GCM encrypted envelopes, `pdf-lib` single-page PDF checks, Sharp `25 MP` pixel-bomb protection, rate/concurrency limiting, strict CORS/Helmet, and temp-file deletion **before** AI calls.
 
 ---
 
-## D. Architecture & Diagrams
+## 2. Technology Stack (Quick Reference)
 
-- **Frontend Architecture (`frontend/src/`):** `App.jsx` coordinates in-memory `authSession`, `selectedFile`, immutable `extractionResult`, and separate `editedFields`. Presentational components (`AuthPanel`, `DropZone`, `SelectedFileCard`, `DocumentPreview`, `ExtractionResults`, `ExportControls`, `AlertBanner`) delegate network calls to `services/` (`authApi`, `uploadApi`, `extractionApi`) and pure logic to `utils/` (`fileValidation`, `reviewFields`, `exportUtils`).
-- **Backend Architecture (`backend/`):** `server.js` validates security config and derives `scrypt` hashes once at startup before binding `app.js`. Requests pass through Helmet, strict CORS, `noStore`, JWT `requireAuth`, rate/concurrency limiters, Multer + magic-byte + `pdf-lib` validation, controllers, services (`imagePreprocessor`, `gemini`, `extraction`, `encryption`, `jwt`, `authCredentials`), and `errorHandler` (with `logSanitizer`).
+| Layer | Technology | Purpose |
+| --- | --- | --- |
+| **Frontend** | React 19, Vite 6, ES Modules, Plain CSS | Component UI, in-memory JWT session, live preview, RTL/LTR editing, WCAG AA contrast, client-side JSON/CSV export |
+| **Backend** | Node.js (v24), Express 5, Dotenv | Versioned `/api/v1` REST API, middleware pipeline, env-based config & startup validation |
+| **Upload & Vision Prep** | Multer 2, `pdf-lib`, Sharp (`libvips`) | 5 MB / 1-file UUID staging, single-page/non-encrypted PDF checks, EXIF rotation, `<= 2048px` resize, conservative lighting enhancement, `25 MP` pixel-bomb limit |
+| **Vision AI & Schema** | `@google/genai` (`gemini-3.5-flash-lite`), Zod 4 | Multimodal Arabic–English extraction (`temperature: 0`, JSON schema, 30 s timeout) + strict runtime & UTC calendar-date validation |
+| **Security & Crypto** | `jsonwebtoken`, Node `crypto`, Helmet, CORS | HS256 JWT (`401`/`403`), startup `scrypt` + `timingSafeEqual`, AES-256-GCM encryption, security headers, strict origin allowlist |
+| **Testing** | Node `node:test`, `node:assert`, `scripts/` | 95 automated tests (E2E, security, reliability, unit, SSR UI) + reproducible live Gemini evaluation scripts |
 
-### 1. High-Level System Architecture
+---
+
+## 3. Architecture & End-to-End Flow
+
+### End-to-End Document Lifecycle (At a Glance)
+1. **Sign In:** User authenticates at `POST /api/v1/auth/token` → backend verifies startup `scrypt` hash → returns 15m HS256 JWT held in **React memory only**.
+2. **Select & Preview:** Frontend validates type/size and renders a local preview before upload.
+3. **Protect & Validate:** `POST /api/v1/extract` runs Helmet, CORS, `no-store`, HS256 JWT (`401`/`403`), rate limit (`429`), concurrency cap (`503`), Multer 5 MB/UUID staging, 8-byte magic bytes, and `pdf-lib` single-page PDF check.
+4. **Preprocess & Clean Up:** Sharp preprocesses images in a `Buffer` (PDFs pass through) → **temp file is deleted BEFORE calling Gemini**.
+5. **Extract & Validate:** Gemini Vision returns JSON → `parseStrictJson` + normalization + Zod `.strict()` calendar validation → returns exact assessment JSON (or AES-256-GCM envelope for authorized `documents:extract:encrypted` service clients).
+6. **Review & Export:** React renders side-by-side RTL/LTR editing without mutating original AI results, then exports validated JSON or UTF-8 BOM CSV locally.
+
+### Diagram 1: High-Level System Architecture
 
 ```mermaid
 flowchart LR
     User["Reviewer Browser (React + Vite)"]
-    ServiceClient["Authorized Backend Service (Optional)"]
+    Svc["Authorized Backend Service (Optional)"]
 
-    subgraph Backend["Node.js + Express 5 API (/api/v1)"]
-        Edge["Helmet + Strict CORS + TRUST_PROXY"]
-        AuthMW["JWT Auth (HS256 + Scopes)"]
-        Limiters["Rate Limiter + Concurrency Guard"]
-        UploadMW["Multer + Magic Bytes + pdf-lib"]
-        SharpSvc["Sharp Preprocessing / PDF Passthrough"]
-        Cleanup["Temp File Cleanup (Before AI Call)"]
-        ExtractSvc["Extraction Service + Zod Strict Schema"]
-        EncryptSvc["AES-256-GCM Encryption Service"]
+    subgraph API["Node.js + Express 5 Backend (/api/v1)"]
+        Edge["Helmet + CORS + TRUST_PROXY"]
+        Auth["HS256 JWT + Scopes"]
+        Limit["Rate + Concurrency Limiters"]
+        Val["Multer + Magic Bytes + pdf-lib"]
+        Prep["Sharp Buffer Prep / PDF Passthrough"]
+        Clean["Delete Temp File (Before AI)"]
+        Ext["Extraction + Zod .strict()"]
+        Enc["AES-256-GCM Service"]
     end
 
-    Gemini["Google Gemini Vision API (gemini-3.5-flash-lite)"]
+    Gem["Gemini Vision API (gemini-3.5-flash-lite)"]
 
     User -->|"HTTPS/TLS + Bearer JWT"| Edge
-    ServiceClient -->|"HTTPS/TLS + Bearer JWT + X-Encrypted-Response: true"| Edge
-    Edge --> AuthMW --> Limiters --> UploadMW --> SharpSvc --> Cleanup --> ExtractSvc
-    ExtractSvc <-->|"Base64 inlineData + JSON Schema"| Gemini
-    ExtractSvc -->|"Default: Verbatim Assessment JSON"| User
-    ExtractSvc -->|"Scoped Service Only"| EncryptSvc -->|"AES-256-GCM Envelope"| ServiceClient
+    Svc -->|"HTTPS/TLS + Service JWT + X-Encrypted-Response: true"| Edge
+    Edge --> Auth --> Limit --> Val --> Prep --> Clean --> Ext
+    Ext <-->|"Base64 inlineData + JSON Schema"| Gem
+    Ext -->|"Default: Assessment JSON"| User
+    Ext -->|"documents:extract:encrypted"| Enc -->|"AES-256-GCM Envelope"| Svc
 ```
 
-### 2. Document Upload & Extraction Sequence
+### Diagram 2: Document Upload & Extraction Sequence
 
 ```mermaid
 sequenceDiagram
-    participant U as React Frontend
+    participant UI as React Frontend
     participant API as Express /api/v1/extract
     participant VAL as Multer + Magic Bytes + pdf-lib
-    participant IMG as Sharp / Buffer Reader
-    participant FS as Local Temp Storage
-    participant AI as Gemini Vision API
-    participant ZOD as Zod Strict Validator
+    participant IMG as Sharp / Buffer
+    participant FS as Temp Disk
+    participant AI as Gemini Vision
+    participant ZOD as Zod Validator
 
-    U->>API: POST /api/v1/extract (FormData document + Bearer JWT)
-    API->>API: Verify HS256 JWT (401/403), Rate Limit (429), Concurrency (503)
-    API->>VAL: Validate 5 MB, 1 file, MIME+ext, UUID name, magic bytes, single-page PDF
-    VAL->>FS: Stage temporary UUID file
-    VAL-->>API: Validation passed
-    API->>IMG: Read bounded Buffer (+ Sharp EXIF/resize/lighting for images)
-    API->>FS: Delete temporary file BEFORE calling Gemini
-    FS-->>API: File deleted
-    API->>AI: generateContent (inlineData Buffer, temperature=0, JSON schema, 30s timeout)
-    AI-->>API: JSON text response
-    API->>ZOD: Strict JSON parse + normalize + Zod calendar/schema validation
+    UI->>API: POST /api/v1/extract (FormData document + Bearer JWT)
+    API->>API: JWT (401/403), Rate Limit (429), Concurrency (503)
+    API->>VAL: 5 MB cap, 1 file, MIME+ext, UUID name, magic bytes, 1-page PDF
+    VAL->>FS: Write temp UUID file
+    API->>IMG: Read Buffer (+ Sharp EXIF/resize/lighting for images)
+    API->>FS: Delete temp file BEFORE external AI call
+    API->>AI: generateContent (inlineData, temperature=0, 30s timeout)
+    AI-->>API: Structured JSON text
+    API->>ZOD: Strict JSON parse + normalize + UTC calendar check
     ZOD-->>API: Validated assessment JSON + processing_time_ms
-    API-->>U: 200 OK (Cache-Control: no-store, verbatim JSON schema)
+    API-->>UI: 200 OK (Cache-Control: no-store)
 ```
 
-### 3. Authentication & Authorization Flow
+<details>
+<summary><strong>More Architecture Diagrams (Auth Flow, AI Pipeline, Review & Export Flow)</strong></summary>
+
+#### Diagram 3: Authentication & Authorization Flow
 
 ```mermaid
 sequenceDiagram
-    participant C as Client (React UI or Service)
+    participant C as Client (UI or Service)
     participant AUTH as POST /api/v1/auth/token
-    participant CRED as authCredentials.service (scrypt)
-    participant JWT as jwt.service (HS256)
-    participant EP as Protected Endpoint (/extract)
+    participant CRED as Startup scrypt Verifier
+    participant JWT as HS256 JWT Service
+    participant EP as Protected Endpoint
 
-    C->>AUTH: POST username + password
-    AUTH->>AUTH: IP brute-force rate limit check (429 if exceeded)
-    AUTH->>CRED: Constant-time username check + startup salted scrypt verify
-    alt Invalid credentials
-        CRED-->>AUTH: null
+    C->>AUTH: POST username + password (IP rate-limited)
+    AUTH->>CRED: Constant-time username + salted scrypt password verify
+    alt Invalid
         AUTH-->>C: 401 Invalid username or password
-    else Valid Reviewer Credentials
-        CRED-->>AUTH: role=reviewer, scopes=[upload, extract]
-        AUTH->>JWT: Sign HS256 JWT (15m, iss, aud)
-        AUTH-->>C: 200 OK (token held in React memory only)
-    else Valid Service Credentials
-        CRED-->>AUTH: role=service, scopes=[upload, extract, extract:encrypted]
-        AUTH->>JWT: Sign HS256 JWT (15m, iss, aud)
-        AUTH-->>C: 200 OK (service Bearer token)
+    else Demo Reviewer
+        AUTH->>JWT: Sign HS256 JWT (15m, upload + extract)
+        AUTH-->>C: 200 OK (stored in React memory only)
+    else Authorized Service Client
+        AUTH->>JWT: Sign HS256 JWT (15m, upload + extract + extract:encrypted)
+        AUTH-->>C: 200 OK
     end
-
-    C->>EP: POST /api/v1/extract + Authorization: Bearer token
-    EP->>JWT: Verify HS256 signature, exp, nbf, iss, aud
-    Note over EP: Missing/invalid/expired -> 401<br/>Missing required scope or unauthorized X-Encrypted-Response -> 403
+    C->>EP: Authorization: Bearer token
+    Note over EP: Missing/invalid/expired -> 401 | Missing scope -> 403
 ```
 
-### 4. AI Extraction & Validation Pipeline
+#### Diagram 4: AI Extraction & Validation Pipeline
 
 ```mermaid
 flowchart TD
-    In["Validated File (PNG / JPG / Single-Page PDF)"] --> Branch{"MIME Type"}
-    Branch -->|"image/png or image/jpeg"| Sharp["Sharp Buffer Pipeline (25 MP limit, EXIF rotate, <= 2048px, conservative stats lighting)"]
-    Branch -->|"application/pdf"| PdfPass["PDF Passthrough (No rasterization)"]
+    In["Validated PNG / JPG / 1-Page PDF"] --> Type{"MIME Type"}
+    Type -->|"Image"| Sharp["Sharp (25 MP limit, EXIF rotate, <= 2048px, adaptive lighting)"]
+    Type -->|"PDF"| Pass["PDF Passthrough (No rasterization)"]
     Sharp --> Del["Delete Temp File Immediately"]
-    PdfPass --> Del
-    Del --> Gem["Gemini Vision (gemini-3.5-flash-lite, temperature=0, responseJsonSchema, AbortController 30s)"]
-    Gem --> Parse["parseStrictJson (Rejects empty, Markdown fences, malformed JSON)"]
-    Parse --> Norm["normalizeCandidatePayload (Trim, null => confidence 0.0, unknown => all-null, date-order warning)"]
-    Norm --> Zod["Zod .strict() Schema + UTC Calendar Date Check"]
-    Zod -->|"Valid"| Out["Exact Assessment JSON + processing_time_ms"]
-    Zod -->|"Invalid"| Err["502 EXTRACTION_SCHEMA_INVALID"]
+    Pass --> Del
+    Del --> Gem["Gemini Vision (temperature=0, responseJsonSchema, 30s AbortController)"]
+    Gem --> Parse["parseStrictJson (Rejects empty / Markdown / malformed JSON)"]
+    Parse --> Norm["Normalize (null => confidence 0.0, unknown => all-null, date-order warning)"]
+    Norm --> Zod["Zod .strict() + UTC Calendar Date Check"]
+    Zod -->|"Pass"| Out["Exact Assessment JSON"]
+    Zod -->|"Fail"| Err["502 EXTRACTION_SCHEMA_INVALID"]
 ```
 
-### 5. Manual Review & Export Workflow
+#### Diagram 5: Manual Review & Export Workflow
 
 ```mermaid
 flowchart TD
-    Resp["Backend extractionResult (Immutable State)"] --> Init["createEditableFieldsFromResult -> editedFields"]
-    Init --> View["Side-by-Side UI (Sticky Preview + RTL Arabic / LTR English Inputs)"]
-    View --> Edit["User Edits Field (Manually Edited Badge + Original AI Value Preserved)"]
-    Edit --> Reset{"Reset Action?"}
-    Reset -->|"Reset Field"| R1["resetSingleField (Restores 1 field)"] --> View
-    Reset -->|"Reset All"| R2["resetAllFields (Restores all 10 fields)"] --> View
-    Reset -->|"Export"| Val["validateEditedFieldsForExport (Non-negative rent + valid YYYY-MM-DD)"]
-    Val -->|"Invalid"| Block["Block Export with Field-Specific Error"]
-    Val -->|"Valid JSON"| JsonOut["serializeExportJson (Exact Assessment Schema, Real null, Unchanged Confidence)"]
-    Val -->|"Valid CSV"| CsvOut["buildExportCsv (UTF-8 BOM, RFC 4180 Quoting, Text-Only Formula Neutralization)"]
-    JsonOut --> Dl["Blob + URL.createObjectURL + Deferred URL.revokeObjectURL (1000ms)"]
-    CsvOut --> Dl
+    Res["Immutable extractionResult"] --> Ed["Separate editedFields State"]
+    Ed --> UI["Side-by-Side RTL/LTR Editor (Reset Field / Reset All)"]
+    UI --> Gate["Validate Rent (>= 0) & Dates (YYYY-MM-DD)"]
+    Gate -->|"Invalid"| Blk["Block Export with Field Error"]
+    Gate -->|"JSON"| J["Schema-Exact JSON (Real null, Unchanged Confidence, No UI Keys)"]
+    Gate -->|"CSV"| C["UTF-8 BOM CSV (RFC 4180 Quoting + Text-Only Formula Guard)"]
+    J --> DL["Blob + URL.createObjectURL + Deferred Revoke (1000ms)"]
+    C --> DL
 ```
+
+</details>
 
 ---
 
-## E. Installation & Setup
+## 4. Installation & Setup
 
 ### Prerequisites
-- **Node.js** `v20+` (verified on `v24.15.0`) and **npm** (`11.12.1`)
-- A **Google AI Studio Gemini API Key** (backend-only)
+- **Node.js** `v20+` (verified on `v24.15.0`) and **npm**
+- **Google AI Studio Gemini API Key** (backend-only)
 
-### 1. Clone & Install Dependencies
+### Quick Start Commands
 
 ```bash
-git clone <your-repository-url>
-cd "Bilingual Vision Extraction"
-
-# Install backend dependencies
+# 1. Install backend and frontend dependencies
 npm install
-
-# Install frontend dependencies
 npm --prefix frontend install
-```
 
-### 2. Configure Environment Variables
-
-> **Strict Separation:** Backend secrets live **only** in the root `.env` (gitignored). Frontend `frontend/.env` may **only** contain public `VITE_*` variables (`VITE_API_BASE_URL`). Never put `GEMINI_API_KEY`, `JWT_SECRET`, `ENCRYPTION_KEY`, or `AUTH_PASSWORD` in `frontend/.env`.
-
-Copy the root template and (optionally) the frontend template:
-
-```bash
+# 2. Copy environment templates
 cp .env.example .env
 cp frontend/.env.example frontend/.env
-```
 
-Generate cryptographically random 256-bit keys for `JWT_SECRET` and `ENCRYPTION_KEY`:
-
-```bash
+# 3. Generate strong 256-bit JWT_SECRET and ENCRYPTION_KEY (paste into root .env)
 node -e "console.log('JWT_SECRET=' + require('crypto').randomBytes(32).toString('hex')); console.log('ENCRYPTION_KEY=' + require('crypto').randomBytes(32).toString('hex'));"
 ```
 
-Set these required values in your local root `.env` (no real secrets in `.env.example`):
-- `JWT_SECRET`: 64 hex chars generated above (minimum 32 chars, high entropy, non-placeholder)
-- `ENCRYPTION_KEY`: exact 64 hex chars (32 bytes / 256 bits) generated above
-- `AUTH_USERNAME`: demo reviewer username (e.g., `demo_reviewer`)
-- `AUTH_PASSWORD`: strong password (>= 12 chars, not a placeholder or weak prefix)
-- `AUTH_SERVICE_USERNAME` / `AUTH_SERVICE_PASSWORD` *(optional)*: distinct service credentials (>= 16 chars) granting `documents:extract:encrypted`
-- `GEMINI_API_KEY`: your Google AI Studio API key
-- `GEMINI_MODEL`: `gemini-3.5-flash-lite` (default)
+Configure these in root **`.env`** (gitignored; never commit real secrets and never place backend secrets in `frontend/.env` or `VITE_*`):
+- `JWT_SECRET` (64 hex chars), `ENCRYPTION_KEY` (64 hex chars / 32 bytes), `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`
+- `AUTH_USERNAME` & `AUTH_PASSWORD` (min 12 chars, non-placeholder — used to sign in on the UI)
+- `AUTH_SERVICE_USERNAME` & `AUTH_SERVICE_PASSWORD` *(optional, min 16 chars, distinct username — grants `documents:extract:encrypted`)*
 
-On startup, `backend/server.js` runs `validateSecurityConfig()` and fails fast (without printing secret values) if any required secret or credential is missing or weak.
-
-### 3. Run Backend & Frontend Locally
+> Startup fail-fast: `backend/server.js` validates all security config on boot without printing secret values.
 
 ```bash
-# Terminal 1 — Start Backend API (http://localhost:5000)
+# 4. Run Backend (http://localhost:5000) and Frontend (http://localhost:5173)
 npm start
-
-# Terminal 2 — Start Frontend Dev Server (http://localhost:5173)
 npm --prefix frontend run dev
-```
 
-### 4. Run Automated Tests & Production Build
-
-```bash
-# Run full automated test suite (95 tests across 12 suites)
+# 5. Run Full Test Suite (95 tests) & Frontend Production Build
 node --test tests/e2e.test.js tests/reliability.test.js tests/security.test.js tests/server.test.js tests/frontendValidation.test.js tests/frontendUploadApi.test.js tests/frontendExtractionApi.test.js tests/frontendReviewFields.test.js tests/frontendExport.test.js tests/imagePreprocessor.test.js tests/gemini.service.test.js tests/extraction.test.js
-
-# Build frontend production bundle (outputs to frontend/dist/)
 npm --prefix frontend run build
 ```
 
 ---
 
-## F. API Documentation
+## 5. API Endpoints & Response Schema
 
-All implemented endpoints are versioned under `/api/v1`.
+| Method & Endpoint | Auth / Scope | Request | Key Responses |
+| --- | --- | --- | --- |
+| `GET /api/v1/health` | Public | — | `200` status + timestamp (no PII) |
+| `POST /api/v1/auth/token` | Public (IP rate-limited) | JSON `{ username, password }` | `200` HS256 JWT + scopes (`no-store`) · `400`, `401`, `429` |
+| `POST /api/v1/upload` | Bearer (`documents:upload`) | `multipart/form-data` (`document`) | `200` validation & Sharp metadata · `400`, `401`, `403`, `413`, `415`, `429` |
+| `POST /api/v1/vision/analyze` | Bearer (`documents:extract`) | `multipart/form-data` (`document`) | `200` diagnostic Gemini summary · `400`–`504` |
+| `POST /api/v1/extract` | Bearer (`documents:extract` + optional `documents:extract:encrypted`) | `multipart/form-data` (`document`); optional `X-Encrypted-Response: true` | `200` **exact assessment JSON schema** (or AES-256-GCM envelope for authorized service clients) · `400`, `401`, `403`, `413`, `415`, `429`, `502`, `503`, `504` |
 
-### 1. `GET /api/v1/health`
-- **Auth:** Public (no PII)
-- **Headers:** None required
-- **Success (`200 OK`):**
-  ```json
-  {
-    "success": true,
-    "message": "Bilingual Vision Extraction API is running",
-    "timestamp": "2026-12-23T06:00:00.000Z"
-  }
-  ```
+### Exact Mandatory Assessment JSON Schema (`POST /api/v1/extract`)
 
-### 2. `POST /api/v1/auth/token`
-- **Auth:** Public (IP brute-force rate-limited via `RATE_LIMIT_AUTH_MAX`)
-- **Required Headers:** `Content-Type: application/json`
-- **Request Body:**
-  ```json
-  {
-    "username": "demo_reviewer",
-    "password": "YourConfiguredPassword"
-  }
-  ```
-- **Success (`200 OK`, `Cache-Control: no-store`):**
-  ```json
-  {
-    "success": true,
-    "token": "<hs256-jwt>",
-    "tokenType": "Bearer",
-    "expiresIn": "15m",
-    "expiresAt": "2026-12-23T06:15:00.000Z",
-    "role": "reviewer",
-    "scopes": ["documents:upload", "documents:extract"]
-  }
-  ```
-- **Error Responses:** `400` (missing username/password), `401` (invalid credentials), `429` (too many authentication attempts).
+```json
+{
+  "document_type": "tenancy_contract",
+  "processing_time_ms": 4521,
+  "extracted_fields": {
+    "contract_number": { "value": "string | null", "confidence": 0.0 },
+    "landlord_name_en": { "value": "string | null", "confidence": 0.0 },
+    "landlord_name_ar": { "value": "string | null", "confidence": 0.0 },
+    "tenant_name_en": { "value": "string | null", "confidence": 0.0 },
+    "tenant_name_ar": { "value": "string | null", "confidence": 0.0 },
+    "property_address_en": { "value": "string | null", "confidence": 0.0 },
+    "property_address_ar": { "value": "string | null", "confidence": 0.0 },
+    "annual_rent_aed": { "value": "number | null", "confidence": 0.0 },
+    "start_date": { "value": "YYYY-MM-DD | null", "confidence": 0.0 },
+    "end_date": { "value": "YYYY-MM-DD | null", "confidence": 0.0 },
+    "raw_arabic_text": "string",
+    "raw_english_text": "string"
+  },
+  "warnings": ["string"]
+}
+```
 
-### 3. `POST /api/v1/upload`
-- **Auth:** Required — `Authorization: Bearer <jwt>` with scope `documents:upload`
-- **Required Headers:** `Authorization: Bearer <jwt>` (do not manually set multipart `Content-Type`)
-- **Request Body:** `multipart/form-data` with single file under field name `document` (PNG, JPG/JPEG, or single-page PDF, max 5 MB)
-- **Success (`200 OK`, `Cache-Control: no-store`):**
-  ```json
-  {
-    "success": true,
-    "message": "Document uploaded and validated successfully",
-    "data": {
-      "storedFilename": "<uuid>.png",
-      "originalFilename": "contract.png",
-      "mimeType": "image/png",
-      "sizeBytes": 174586,
-      "uploadedAt": "2026-12-23T06:00:00.000Z",
-      "preprocessing": { "applied": true, "skipped": false, "operations": [] },
-      "tempFileCleanedUp": true
-    }
-  }
-  ```
-- **Error Responses:** `400` (missing file, bad magic bytes, corrupted image, multipage/encrypted/malformed PDF, multiple files), `401` (missing/invalid/expired JWT), `403` (insufficient scope), `413` (> 5 MB), `415` (unsupported extension or MIME mismatch), `429` (rate limit exceeded).
-
-### 4. `POST /api/v1/vision/analyze`
-- **Auth:** Required — `Authorization: Bearer <jwt>` with scope `documents:extract`
-- **Request Body:** `multipart/form-data` with single file under field name `document`
-- **Success (`200 OK`, `Cache-Control: no-store`):** Diagnostic Gemini Vision text summary + upload/preprocessing metadata.
-- **Error Responses:** Same validation/auth errors as `/upload`, plus `502` (upstream Gemini error), `503` (model unavailable or concurrency limit reached), `504` (Gemini timeout).
-
-### 5. `POST /api/v1/extract`
-- **Auth:** Required — `Authorization: Bearer <jwt>` with scope `documents:extract`
-- **Optional Header (Service Clients Only):** `X-Encrypted-Response: true` (requires JWT scope `documents:extract:encrypted`; returns `403` before AI execution if unauthorized)
-- **Request Body:** `multipart/form-data` with single file under field name `document`
-- **Success — Default (`200 OK`, `Cache-Control: no-store`, Exact Mandatory Assessment Schema):**
-  ```json
-  {
-    "document_type": "tenancy_contract",
-    "processing_time_ms": 4521,
-    "extracted_fields": {
-      "contract_number": { "value": "string | null", "confidence": 0.0 },
-      "landlord_name_en": { "value": "string | null", "confidence": 0.0 },
-      "landlord_name_ar": { "value": "string | null", "confidence": 0.0 },
-      "tenant_name_en": { "value": "string | null", "confidence": 0.0 },
-      "tenant_name_ar": { "value": "string | null", "confidence": 0.0 },
-      "property_address_en": { "value": "string | null", "confidence": 0.0 },
-      "property_address_ar": { "value": "string | null", "confidence": 0.0 },
-      "annual_rent_aed": { "value": "number | null", "confidence": 0.0 },
-      "start_date": { "value": "YYYY-MM-DD | null", "confidence": 0.0 },
-      "end_date": { "value": "YYYY-MM-DD | null", "confidence": 0.0 },
-      "raw_arabic_text": "string",
-      "raw_english_text": "string"
-    },
-    "warnings": ["string"]
-  }
-  ```
-- **Success — Authorized Encrypted Envelope (`X-Encrypted-Response: true` + `documents:extract:encrypted`):**
-  ```json
-  {
-    "encrypted": true,
-    "algorithm": "aes-256-gcm",
-    "version": 1,
-    "iv": "<base64 12-byte random IV>",
-    "authTag": "<base64 16-byte GCM auth tag>",
-    "ciphertext": "<base64 encrypted UTF-8 JSON>",
-    "aad": "tenancy_contract:v1"
-  }
-  ```
-- **Error Responses:** `400`, `401`, `403`, `413`, `415`, `429`, `502`, `503`, `504` (all structured JSON `{ "success": false, "message": "..." }`).
+- **Unrelated documents:** `"document_type": "unknown"`, all 10 fields `{ "value": null, "confidence": 0.0 }`, preserved raw text, plus warning.
+- **Encrypted envelope (authorized service clients only):** `{ encrypted: true, algorithm: "aes-256-gcm", version: 1, iv, authTag, ciphertext, aad: "tenancy_contract:v1" }`.
 
 ---
 
-## G. Security
+## 6. Security Controls & Honest Limitations (Quick Reference)
 
-- **JWT Authentication & Scopes:** `jsonwebtoken` with explicit `algorithms: ["HS256"]` pinning (blocks `"alg": "none"` and algorithm confusion), enforcing `iss`, `aud`, `exp`, and `nbf`. Returns `401` for missing/malformed/invalid/expired tokens and `403` for insufficient scopes (`documents:upload`, `documents:extract`, `documents:extract:encrypted`). Frontend holds the short-lived JWT in React memory only (never `localStorage`).
-- **Startup `scrypt` Credential Verification:** Configured passwords are hashed once on startup using Node's memory-hard `crypto.scryptSync` (`N=16384, r=8, p=1`, 16-byte random salt) and verified via `crypto.timingSafeEqual`. Variable-length usernames are normalized into equal-length 32-byte digests strictly for constant-time comparison (SHA-256 is not used as a password hash), and unknown usernames execute a dummy `scryptSync` pass.
-- **AES-256-GCM Authenticated Encryption:** Implemented via `node:crypto` with startup-validated 32-byte `ENCRYPTION_KEY`, unique random 12-byte IV per call, 16-byte GCM authentication tag, and AAD (`tenancy_contract:v1`). Any tampering of ciphertext, IV, authTag, AAD, or key fails decryption immediately. `ENCRYPTION_KEY` is never exposed to the browser, and no public `/decrypt` endpoint is exposed (avoiding decryption-oracle attacks).
-- **File & Single-Page PDF Security:** 5 MB size cap, single-file cap, MIME-to-extension map, sanitized original names + `crypto.randomUUID()` disk names, 8-byte magic-byte checks, `pdf-lib` single-page / non-encrypted / non-malformed PDF verification, and Sharp `25 MP` `limitInputPixels` pixel-bomb protection.
-- **Abuse Protection, Headers & Proxy Hygiene:** Env-configurable in-memory rate limiters (IP brute-force protection on `/auth/token`, subject/IP limits on `/upload` and `/extract`), in-flight concurrency limiter (`MAX_CONCURRENT_EXTRACTIONS`), strict `ALLOWED_ORIGINS` CORS, Helmet (API CSP, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, production-only HSTS), `Cache-Control: no-store`, and `TRUST_PROXY=0` default (prevents forged `X-Forwarded-For` IP spoofing locally).
-- **Temp Cleanup & PII-Safe Logging:** Path-confined `cleanupFile()` deletes uploaded files **before** external Gemini calls and across all failure paths. Raw payloads, base64 blobs, PII, and secrets are never logged; `logSanitizer.js` redacts Bearer tokens, JWTs, hex keys, data URIs, base64 strings, configured secret literals, and CRLF characters; production 5xx errors mask internals.
-- **HTTPS / TLS Deployment Readiness:** Local development uses plain HTTP and is not transport-encrypted. In production, terminate TLS 1.2+/1.3 at a reverse proxy/load balancer, enforce HTTP→HTTPS redirection, set `NODE_ENV=production` (enables HSTS), and set `TRUST_PROXY=1` only behind one trusted proxy that overwrites `X-Forwarded-For`.
-
-### Honest Security Limitations
-1. **Stateless Architecture (No Persistence at Rest):** Because uploaded files are deleted before Gemini calls and results are not persisted to disk/DB, persistent encryption at rest is not claimed; AES-256-GCM protects service-to-service API envelopes.
-2. **Static Credentials & Stateless JWTs:** `.env`-configured demo/service credentials do not provide multi-user RBAC, MFA, or pre-expiry server-side JWT revocation.
-3. **Single-Instance Rate Limiting:** In-memory limiters are not shared across horizontally scaled replicas and reset on process restart.
-4. **Static Encryption Key:** No automated KMS key rotation yet (`version: 1` supports future `keyId` versioning).
+| Control | Implementation | Honest Limitation / Production Upgrade |
+| --- | --- | --- |
+| **JWT Auth & Scopes** | `jsonwebtoken` with `algorithms: ["HS256"]` pinned, `iss`/`aud`/`exp`/`nbf`, `401` vs. `403` scopes; frontend holds JWT in memory only | Static `.env` demo/service credentials & stateless JWTs (no DB RBAC, MFA, or pre-expiry revocation) → swap for OAuth 2.0 / OIDC or DB + Argon2id |
+| **Password Verification** | Startup `crypto.scryptSync` (`N=16384, r=8, p=1`, 16B random salt) + `timingSafeEqual` (dummy `scrypt` on unknown user) | Single-operator assessment model; production needs per-user salted hashes in an identity store |
+| **AES-256-GCM Encryption** | Built-in `node:crypto`, 32B `ENCRYPTION_KEY`, unique random 12B IV, 16B GCM authTag, AAD; gated by `documents:extract:encrypted`; no public `/decrypt` oracle | Pipeline is stateless (no DB/disk persistence, so **no encryption at rest claimed**); symmetric key is for trusted service-to-service hops, not browser decryption; add KMS key rotation |
+| **Upload & PDF Security** | Multer 5 MB/1-file UUID staging + MIME/ext map + 8B magic bytes + `pdf-lib` single-page/non-encrypted PDF check + Sharp `25 MP` pixel-bomb cap | In-memory PDF parsing bounded by 5 MB cap |
+| **Temp Cleanup & Logging** | Path-confined `cleanupFile()` deletes files **before** Gemini & on all errors; `logSanitizer.js` redacts JWTs/hex keys/base64/CRLF; prod hides 5xx internals | Defense-in-depth; never log request bodies or extracted PII |
+| **Abuse, CORS & Proxy** | Env-configurable rate limiters (`429`) + concurrency cap (`503`), strict `ALLOWED_ORIGINS` (`403`), Helmet (`no-store`, prod HSTS), `TRUST_PROXY=0` anti-spoofing | In-memory limiters are single-instance & reset on restart → back with Redis / WAF in multi-instance prod |
+| **HTTPS / TLS Readiness** | Local dev is plain HTTP; prod terminates TLS 1.2+/1.3 at reverse proxy with `NODE_ENV=production` (enables HSTS) and `TRUST_PROXY=1` | Documented deployment config; secure cookies (`HttpOnly; Secure; SameSite=Strict`) if cookies added later |
 
 ---
 
-## H. AI Model & Design Decisions
+## 7. AI Model Rationale & Preprocessing Decisions
 
-- **Why a Vision-Language Model (Gemini) over Hybrid OCR + LLM:** UAE tenancy contracts contain side-by-side RTL Arabic and LTR English tables, mixed numerals, and stamps. Traditional OCR engines frequently scramble bidirectional reading order before text reaches an LLM parser. A multimodal VLM reads visual layout and bilingual script jointly in a single low-latency pass (~2.5–4 s) with low per-page cost and zero local GPU/Tesseract/PaddleOCR binary maintenance.
-- **Why `gemini-3.5-flash-lite`:** Supports native PNG, JPEG, and PDF `inlineData`, deterministic `temperature: 0`, and native `responseJsonSchema` enforcement via `@google/genai`, with `GEMINI_MODEL` env-configurable for future upgrades.
-- **Why Sharp Preprocessing:** Corrects EXIF smartphone orientation, downscales large images inside `2048 px` preserving aspect ratio, and conservatively enhances only low-light/low-contrast scans (`stats()`-driven) without degrading crisp documents—while reading files into bounded Buffers to prevent Windows `libvips` `EBUSY` file locks.
-- **Why Zod Validation on Top of Gemini JSON Schema:** External AI responses are untrusted boundaries; Zod `.strict()` guarantees exact property names, real UTC calendar dates (rejecting `2027-02-30`), finite numeric rent, and `null => confidence: 0.0` before data reaches clients.
-- **Interpreting Confidence Scores & Known AI Limitations:** Verbalized LLM confidence scores are **AI-estimated review indicators, not statistically calibrated probabilities**. Even after prompt refinement eliminated blanket `1.0` scores in broad testing, scores still cluster tightly in high bands (`0.95–0.99`) and can occasionally assign high confidence to minor punctuation discrepancies (e.g., ASCII `,` vs. Arabic `،`). Low-quality scans, handwritten Arabic, and occasional upstream Gemini `503` availability spikes are mitigated via Sharp preprocessing, manual Retry (zero blind auto-retries), and human-in-the-loop editing.
-
----
-
-## I. Testing & Evaluation
-
-Full evidence is documented in [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md) and [samples/EVALUATION_EVIDENCE.md](samples/EVALUATION_EVIDENCE.md).
-
-### Automated Testing & Build Results
-- **Automated Test Suite (`node:test` across 12 test files):** **95 / 95 passed** (`22 suites`, `0 failed`, `7.55 s`).
-- **Frontend Production Build (`npm --prefix frontend run build`):** **Passed in `1.15 s`** (`44 modules`, `23.31 kB` CSS, `261.21 kB` JS).
-- **Supported Formats Verified:** PNG, JPG/JPEG, and single-page PDF (`pdf-lib` verified; multipage, encrypted, malformed PDFs, corrupted images, DOCX, spoofed magic bytes, multiple files, and `> 5 MB` files all rejected with zero leftover temp files).
-
-### Committed Synthetic Sample Dataset (`samples/`)
-Three clearly labelled fictional contracts with predefined expected JSON (`samples/expected-json/`) evaluated live against `gemini-3.5-flash-lite` (`samples/actual-json/`):
-- `01_bilingual_tenancy_contract.png`: **10 / 10 exact match** (`4,521 ms`, leap year `2028-02-29` validated)
-- `02_arabic_dominant_tenancy_contract.png`: **10 / 10 exact match** (`2,700 ms`, `3/3` absent English fields → `null` + `0`)
-- `03_english_dominant_tenancy_contract.png`: **10 / 10 exact match** (`6,112 ms` after 1 manual retry on initial upstream `503`, `3/3` absent Arabic fields → `null` + `0`, security deposit distractor ignored)
-
-### Milestone 17 Broad Live AI & Reliability Evaluation (10 Synthetic Cases)
-- **9 completed live cases (`90` structured fields):** **89 / 90 (98.9%) exact match**, **90 / 90 (100.0%) normalized match** (1 Arabic `،` vs. ASCII `,` discrepancy on PDF), **63 / 63 (100%) English & common exact**, **26 / 27 (96.3%) Arabic exact**, **18 / 18 (100%) missing-field `null` + `0.0`**, **9 / 9 (100%) document classification** (including unrelated invoice → `unknown`).
-- **Provider Reliability Transparency:** 1 case (`04_missing_fields`) remained inconclusive during the Milestone 17 test window due to repeated upstream `503 GEMINI_MODEL_UNAVAILABLE` errors; all deterministic failure modes (`429`, `500`→`502`, `502`, `503`, `504` timeout, bad API key, malformed JSON) are verified in `tests/reliability.test.js` with zero temp-file leaks and zero secret exposure.
-- **Measured Performance:** Local `pdf-lib` (`~7 ms`) and Sharp (`83–360 ms` warm) are negligible compared to external Gemini latency (`2.54–3.94 s`).
+| Decision | Why We Chose It | Trade-offs / Mitigations |
+| --- | --- | --- |
+| **Gemini Vision (`gemini-3.5-flash-lite`) vs. Hybrid OCR + LLM** | Reads mixed RTL Arabic + LTR English tables, numerals, and stamps natively in a single ~2.5–4 s pass at low per-page cost without OCR layout-scrambling errors or Tesseract/GPU maintenance | External provider latency (~85–99% of request time) & intermittent `503` spikes → mitigated via manual Retry UI (zero auto-retry loops) and env-configurable `GEMINI_MODEL` |
+| **Sharp Buffer Preprocessing** | Reads temp file into a `Buffer` (avoids Windows `libvips` `EBUSY` locks), EXIF auto-rotates, resizes `<= 2048px`, and conservatively boosts only dim/faded scans; PDFs pass through untouched | Severe skew or handwritten Arabic can still reduce OCR clarity → human-in-the-loop editing |
+| **Zod `.strict()` + Confidence Honesty** | Enforces exact contract keys, real UTC calendar dates, and `null => confidence: 0.0`; verbalized confidence is shown untouched with an explicit UI disclaimer (not a calibrated probability) | Verbalized scores cluster tightly (`0.95–0.99`) → future calibration via `logprobs`, cross-OCR agreement, and Platt scaling |
 
 ---
 
-## J. Future Improvements
+## 8. Testing & Evaluation Evidence
 
-1. **Statistical Confidence Calibration:** Incorporate token `logprobs`, secondary-OCR cross-checking, `raw_*_text` evidence verification, and Platt/temperature scaling on a labeled UAE contract validation set.
-2. **Enhanced Arabic OCR & Deskewing:** Add optional geometric deskewing and secondary Arabic OCR fallback for heavily degraded or handwritten scans.
-3. **KMS Key Management & Rotation:** Store `JWT_SECRET` and `ENCRYPTION_KEY` in AWS KMS / GCP KMS / Azure Key Vault with envelope `keyId` versioning for zero-downtime key rotation.
-4. **Distributed Rate Limiting & Async Queueing:** Back rate limits with Redis/WAF and move extraction to an async worker queue (BullMQ/Cloud Tasks) with bounded exponential backoff for upstream `503` spikes.
-5. **Multi-User Identity & Encrypted Audit History:** Replace static `.env` credentials with OAuth 2.0 / OIDC (or DB-backed Argon2id/scrypt accounts + refresh token rotation) and optional TTL-bounded AES-256-GCM encrypted audit storage.
-6. **Production Observability & Data Residency:** Add structured PII-free OpenTelemetry metrics/alerts and evaluate regional Vertex AI or self-hosted VLMs (e.g., Qwen2.5-VL) for UAE PDPL data-residency compliance.
+Detailed evidence lives in **[`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md)** and **[`samples/EVALUATION_EVIDENCE.md`](samples/EVALUATION_EVIDENCE.md)**.
+
+| Evaluation Category | Actual Verified Result |
+| --- | --- |
+| **Automated Test Suite (`node:test`)** | **95 / 95 passed** across 12 test files (`22 suites`, `0 failed`, `7.39 s`) |
+| **Frontend Production Build** | **Passed** (`npm --prefix frontend run build`, `1.30 s`, `44 modules`) |
+| **Committed Synthetic Samples (`samples/`)** | **30 / 30 exact field matches** across 3 contracts: `01_bilingual` (`10/10`, `4.52 s`), `02_arabic_dominant` (`10/10`, `2.70 s`, `3/3` EN `null`), `03_english_dominant` (`10/10`, `6.11 s` after 1 retry on initial `503`, `3/3` AR `null`, ignored deposit distractor) |
+| **Broad Live Evaluation (Milestone 17)** | **9 / 10 completed** (`1` inconclusive due to repeated upstream `503`): **89 / 90 (98.9%) exact**, **90 / 90 (100%) normalized** (1 Arabic `،` vs. ASCII `,` on PDF), **18 / 18 (100%) missing-field `null` + `0.0`**, **9 / 9 (100%) doc classification** (incl. invoice → `unknown`) |
+| **Measured Latency Breakdown** | `pdf-lib` `~7 ms` · Sharp `83–360 ms` warm · Gemini Vision + Zod `2.54–3.94 s` |
+
+---
+
+## 9. Future Production Improvements
+
+1. **Confidence Calibration:** Combine token `logprobs`, secondary-OCR agreement, `raw_*_text` verification, and Platt/temperature scaling on labeled UAE contracts.
+2. **Distributed Scaling & Reliability:** Move rate limiting to Redis/WAF and extraction to an async worker queue (BullMQ / Cloud Tasks) with bounded exponential backoff for upstream `503`s.
+3. **Enterprise Auth & Key Management:** Replace static `.env` credentials with OAuth 2.0 / OIDC (or DB-backed Argon2id accounts + refresh rotation) and manage keys in cloud KMS with `keyId` rotation.
+4. **Arabic OCR Fallback & Audit History:** Add geometric deskewing / secondary Arabic OCR for heavily degraded scans, plus optional TTL-bounded AES-256-GCM encrypted audit storage.
+5. **Observability & UAE Data Residency:** Add PII-free OpenTelemetry monitoring and evaluate regional Vertex AI or self-hosted VLMs (e.g., Qwen2.5-VL) for UAE PDPL compliance.
